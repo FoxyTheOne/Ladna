@@ -206,6 +206,7 @@
     <string name="cd_back">Back</string>
     <string name="cd_prev_week">Previous week</string>
     <string name="cd_next_week">Next week</string>
+    <string name="week_back_to_this">Back to this week</string>
     <string name="cd_clear_date">Remove date</string>
     <string name="cd_clear_time">Remove time</string>
     <string name="cd_list_color">List color</string>

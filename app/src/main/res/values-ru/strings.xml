@@ -197,6 +197,7 @@
     <string name="cd_back">Назад</string>
     <string name="cd_prev_week">Предыдущая неделя</string>
     <string name="cd_next_week">Следующая неделя</string>
+    <string name="week_back_to_this">К этой неделе</string>
     <string name="cd_clear_date">Убрать дату</string>
     <string name="cd_clear_time">Убрать время</string>
     <string name="cd_list_color">Цвет списка</string>

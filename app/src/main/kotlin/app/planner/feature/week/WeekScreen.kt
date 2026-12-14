@@ -38,6 +38,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,16 +83,29 @@ import java.time.LocalDate
  * - Кнопка с календариком в шапке — режим планирования: внизу появляется лоток
  *   с незавершённым и задачами из списков, их можно перетащить на день
  *   (или нажать на задачу, а потом на день — для тех, кому неудобно тянуть).
- * - Тап по диапазону дат в шапке возвращает к текущей неделе.
+ * - Улистали на другую неделю — под шапкой кнопка «К этой неделе». Вернуться можно и
+ *   нажатием на даты в шапке, и повторным нажатием на вкладку «Неделя».
+ *
+ * @param tabReselected вкладку «Неделя» нажали ещё раз, когда она уже открыта (см. Routes.TAB_RESELECTED);
+ * [onTabReselectHandled] — «нажатие обработано», сбросить флаг.
  */
 @Composable
 fun WeekScreen(
     onOpenDay: (LocalDate) -> Unit,
     onOpenGoal: (Long) -> Unit,
     contentPadding: PaddingValues,
+    tabReselected: Boolean = false,
+    onTabReselectHandled: () -> Unit = {},
     viewModel: WeekViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // LaunchedEffect(ключ) запускает код, когда ключ меняется: пришло true — к текущей неделе и сбросить
+    LaunchedEffect(tabReselected) {
+        if (tabReselected) {
+            viewModel.thisWeek()
+            onTabReselectHandled()
+        }
+    }
     var planning by rememberSaveable { mutableStateOf(false) }
     var pickSlot by rememberSaveable(stateSaver = SlotSaver) { mutableStateOf<Slot?>(null) }
     // Что открыто в редакторе: задача или правило повторения (с его повторением и паузой); null — закрыт
@@ -187,6 +201,7 @@ fun WeekContent(
     ) {
         WeekHeader(
             weekStart = state.weekStart,
+            today = state.today,
             planning = planning,
             onPrev = onPrev,
             onNext = onNext,
@@ -227,16 +242,23 @@ fun WeekContent(
     }
 }
 
-/** Шапка: «21 — 27 сентября», кнопка режима планирования и стрелки между неделями. */
+/**
+ * Шапка: «21 — 27 сентября», кнопка режима планирования и стрелки между неделями.
+ * Если показана не текущая неделя — под шапкой кнопка «К этой неделе» со стрелкой в её сторону.
+ */
 @Composable
 private fun WeekHeader(
     weekStart: LocalDate,
+    today: LocalDate,
     planning: Boolean,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onThisWeek: () -> Unit,
     onTogglePlanning: () -> Unit,
 ) {
+    // Понедельник (или воскресенье — зависит от языка) текущей недели
+    val thisWeekStart = DateTexts.startOfWeek(today)
+    val backToThisWeek = stringResource(R.string.week_back_to_this)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -248,7 +270,8 @@ private fun WeekHeader(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onThisWeek),
+                // onClickLabel — что TalkBack скажет о нажатии: «Дважды нажмите, чтобы вернуться к этой неделе»
+                .clickable(onClickLabel = backToThisWeek, onClick = onThisWeek),
         )
         if (planning) {
             TextButton(onClick = onTogglePlanning) { Text(stringResource(R.string.action_done)) }
@@ -268,6 +291,16 @@ private fun WeekHeader(
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 stringResource(R.string.cd_next_week)
             )
+        }
+    }
+    if (weekStart != thisWeekStart) {
+        // Улистали в будущее — текущая неделя позади, стрелка «←» слева; в прошлое — «→» справа.
+        // start = 8.dp: у TextButton свои поля 12dp, вместе 20dp — кнопка на одной линии с датами
+        val later = weekStart > thisWeekStart
+        TextButton(onClick = onThisWeek, modifier = Modifier.padding(start = 8.dp)) {
+            if (later) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null)
+            Text(backToThisWeek)
+            if (!later) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
         }
     }
     if (planning) {

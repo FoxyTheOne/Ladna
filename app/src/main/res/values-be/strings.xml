@@ -198,6 +198,7 @@
     <string name="cd_back">Назад</string>
     <string name="cd_prev_week">Папярэдні тыдзень</string>
     <string name="cd_next_week">Наступны тыдзень</string>
+    <string name="week_back_to_this">Да гэтага тыдня</string>
     <string name="cd_clear_date">Прыбраць дату</string>
     <string name="cd_clear_time">Прыбраць час</string>
     <string name="cd_list_color">Колер спіса</string>

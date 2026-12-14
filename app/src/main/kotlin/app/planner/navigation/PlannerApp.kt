@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -226,6 +227,10 @@ private fun BottomTabs(navController: NavHostController, destination: NavDestina
                         // popBackStack(адрес, inclusive = false) убирает из истории всё,
                         // что открыто поверх этого адреса, а сам адрес оставляет
                         navController.popBackStack(home, inclusive = false)
+                    } else if (selected) {
+                        // Повторное нажатие на вкладку с одним экраном («Сегодня», «Неделя»): сообщаем
+                        // самому экрану через его savedStateHandle — «Неделя» вернётся к текущей неделе
+                        navController.currentBackStackEntry?.savedStateHandle?.set(Routes.TAB_RESELECTED, true)
                     } else {
                         navController.navigate(tab.route) {
                             // Стандартный рецепт для вкладок:
@@ -278,11 +283,19 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
             )
         }
 
-        composable(Tab.WEEK.route) {
+        composable(Tab.WEEK.route) { entry ->
+            // getStateFlow — «подписка» на значение в savedStateHandle: панель вкладок пишет туда true,
+            // экран это видит, возвращается к текущей неделе и сбрасывает значение в false.
+            // Сброс важен: иначе после поворота экрана «Неделя» снова прыгнула бы на текущую неделю
+            val reselected by entry.savedStateHandle
+                .getStateFlow(Routes.TAB_RESELECTED, false)
+                .collectAsStateWithLifecycle()
             WeekScreen(
                 onOpenDay = { date -> navController.navigate(Routes.day(date)) },
                 onOpenGoal = openGoal,
-                contentPadding = padding
+                contentPadding = padding,
+                tabReselected = reselected,
+                onTabReselectHandled = { entry.savedStateHandle[Routes.TAB_RESELECTED] = false },
             )
         }
 
