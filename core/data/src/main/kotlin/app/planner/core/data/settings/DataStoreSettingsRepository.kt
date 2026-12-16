@@ -56,6 +56,10 @@ class DataStoreSettingsRepository @Inject constructor(
         val eveningSummary = booleanPreferencesKey("evening_summary")
         val eveningSummaryTime = intPreferencesKey("evening_summary_minutes")
         val eveningSummarySound = booleanPreferencesKey("evening_summary_sound")
+        val diaryReminder = booleanPreferencesKey("diary_reminder")
+        val diaryReminderTime = intPreferencesKey("diary_reminder_minutes")
+        val diaryReminderSound = booleanPreferencesKey("diary_reminder_sound")
+        val diaryReminderOfferShown = booleanPreferencesKey("diary_reminder_offer_shown")
     }
 
     // Подписка, которая видит изменения в dataStore.data (после update()), которая преобразует данные (.map) и рассылает подписчикам на settings.
@@ -89,6 +93,10 @@ class DataStoreSettingsRepository @Inject constructor(
             prefs[Keys.eveningSummary] = new.eveningSummary
             prefs[Keys.eveningSummaryTime] = new.eveningSummaryTime.toMinutes()
             prefs[Keys.eveningSummarySound] = new.eveningSummarySound
+            prefs[Keys.diaryReminder] = new.diaryReminder
+            prefs[Keys.diaryReminderTime] = new.diaryReminderTime.toMinutes()
+            prefs[Keys.diaryReminderSound] = new.diaryReminderSound
+            prefs[Keys.diaryReminderOfferShown] = new.diaryReminderOfferShown
         }
     }
 
@@ -111,6 +119,10 @@ class DataStoreSettingsRepository @Inject constructor(
             eveningSummary = this[Keys.eveningSummary] ?: defaults.eveningSummary,
             eveningSummaryTime = this[Keys.eveningSummaryTime]?.let(::minutesToTime) ?: defaults.eveningSummaryTime,
             eveningSummarySound = this[Keys.eveningSummarySound] ?: defaults.eveningSummarySound,
+            diaryReminder = this[Keys.diaryReminder] ?: defaults.diaryReminder,
+            diaryReminderTime = this[Keys.diaryReminderTime]?.let(::minutesToTime) ?: defaults.diaryReminderTime,
+            diaryReminderSound = this[Keys.diaryReminderSound] ?: defaults.diaryReminderSound,
+            diaryReminderOfferShown = this[Keys.diaryReminderOfferShown] ?: defaults.diaryReminderOfferShown,
         )
     }
 

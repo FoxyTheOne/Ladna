@@ -50,6 +50,17 @@ data class PlannerSettings(
     val eveningSummaryTime: LocalTime = LocalTime.of(20, 0),
     /** Звучит ли сводка. По умолчанию нет: это спокойный взгляд на завтра, а не срочное напоминание. */
     val eveningSummarySound: Boolean = false,
+    /**
+     * Напоминание о дневнике: в [diaryReminderTime] — вопрос дня. Приходит, только если в этот день
+     * в дневнике ещё ничего не записано (см. DiaryReminder). По умолчанию выключено: дневник — по желанию,
+     * включают в настройках или в тихом предложении на странице дня.
+     */
+    val diaryReminder: Boolean = false,
+    val diaryReminderTime: LocalTime = LocalTime.of(21, 0),
+    /** Звучит ли напоминание о дневнике. По умолчанию нет — как и сводка, это мягкий повод. */
+    val diaryReminderSound: Boolean = false,
+    /** Уже предлагали включить напоминание на странице дня. Предлагаем один раз (см. DiaryReminder.offerVisible). */
+    val diaryReminderOfferShown: Boolean = false,
 ) {
     /** В какую часть дня попадает задача с точным временем. */
     fun partOfDayFor(time: LocalTime): PartOfDay = when {

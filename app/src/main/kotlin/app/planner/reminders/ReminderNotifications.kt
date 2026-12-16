@@ -47,7 +47,8 @@ import javax.inject.Singleton
  * - [CHANNEL_TASKS] «Напоминания о делах» — задачи и повторения. Звучат и всплывают поверх экрана;
  * - [CHANNEL_HABITS] «Привычки» — звучат, но не всплывают: привычка — мягкий повод, а не срочное дело.
  * - [CHANNEL_MEDICATIONS] «Лекарства» — звучат и всплывают: приём важно не пропустить.
- * И ещё [CHANNEL_SUMMARY] «Вечерняя сводка» ([showEveningSummary]) — не напоминание, а взгляд на завтра.
+ * И ещё [CHANNEL_SUMMARY] «Вечерняя сводка» ([showEveningSummary]) — не напоминание, а взгляд на завтра,
+ * и [CHANNEL_DIARY] «Дневник» ([showDiary]) — вечерний вопрос дня.
  *
  * ЗВУК. У канала звук задаётся один раз, при создании, — дальше его меняет только человек
  * в настройках Android. А там на каждом телефоне всё по-своему: на Xiaomi, например, выключить
@@ -96,6 +97,12 @@ class ReminderNotifications @Inject constructor(
 
         /** Метка уведомления сводки — оно одно, и номер у него всегда 0 (метка отличает его от пробного). */
         private const val TAG_SUMMARY = "summary"
+
+        /** Канал напоминания о дневнике. Как и сводка, не входит в [REMINDER_CHANNELS]. */
+        const val CHANNEL_DIARY = "diary_reminder"
+
+        /** Метка уведомления дневника — оно одно, номер 0 (метка отличает его от сводки и пробного). */
+        private const val TAG_DIARY = "diary"
 
         /** Номер пробного уведомления. У задач номера с 1, поэтому 0 ни с одной не совпадёт. */
         const val TEST_NOTIFICATION_ID = 0
@@ -146,8 +153,14 @@ class ReminderNotifications @Inject constructor(
             // DEFAULT — может звучать (если так выбрано в настройках), но не всплывает поверх экрана
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply { description = context.getString(R.string.channel_summary_desc) }
+        val diary = NotificationChannel(
+            CHANNEL_DIARY,
+            context.getString(R.string.channel_diary),
+            // DEFAULT — как сводка: может звучать (если так выбрано), но не всплывает поверх экрана
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply { description = context.getString(R.string.channel_diary_desc) }
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannels(listOf(tasks, habits, medications, summary))
+        manager.createNotificationChannels(listOf(tasks, habits, medications, summary, diary))
         // Нет такого канала — Android просто ничего не сделает, поэтому удалять можно при каждом запуске
         manager.deleteNotificationChannel(OLD_CHANNEL_HABITS)
     }
@@ -318,6 +331,30 @@ class ReminderNotifications @Inject constructor(
         post(tag = TAG_SUMMARY, id = 0, notification)
     }
 
+    /**
+     * Напоминание о дневнике: заголовок «Дневник», ниже — вопрос дня ([question], уже текстом),
+     * например «Что маленькое и хорошее было сегодня?». Без кнопок: тап открывает страницу дня
+     * в дневнике (не «Сегодня», как у остальных). Звук — как выбрано в настройках (по умолчанию тихо).
+     *
+     * BigTextStyle — длинный вопрос в развёрнутом уведомлении виден целиком, а не обрезан многоточием.
+     */
+    suspend fun showDiary(question: String) {
+        val notification = builder(
+            CHANNEL_DIARY,
+            context.getString(R.string.channel_diary),
+            question,
+            tapId = 0L,
+            sound = settings().diaryReminderSound,
+        )
+            .setContentIntent(openApp(0L, MainActivity.OPEN_DIARY))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(question))
+            .build()
+        post(tag = TAG_DIARY, id = 0, notification)
+    }
+
+    /** Убрать уведомление дневника — напоминание выключили или в дневник уже написали. */
+    fun dismissDiary() = NotificationManagerCompat.from(context).cancel(TAG_DIARY, 0)
+
     /** Настройки как сейчас — один раз, без подписки (first — «первое значение потока»). */
     private suspend fun settings(): PlannerSettings = settingsRepository.settings.first()
 
@@ -439,15 +476,24 @@ class ReminderNotifications @Inject constructor(
     /**
      * Тап по уведомлению — открыть приложение (на экране «Сегодня»). [requestCode] — id задачи,
      * повторения или лекарства: у Android номер «намерения», а куда вести, у всех одно и то же.
+     *
+     * [open] — открыть не «Сегодня», а другое место (пока только [MainActivity.OPEN_DIARY]).
+     * Его кладём в Intent «дополнением» (extra), а MainActivity достаёт его оттуда. Android сравнивает
+     * «намерения» без дополнений, поэтому дневнику нужно своё действие (setAction): иначе с тем же
+     * номером 0 его «намерение» заменило бы «намерение» сводки — и сводка тоже открывала бы дневник.
      */
-    private fun openApp(requestCode: Long): PendingIntent =
+    private fun openApp(requestCode: Long, open: String? = null): PendingIntent =
         PendingIntent.getActivity(
             context,
             requestCode.toInt(),
-            Intent(
-                context,
-                MainActivity::class.java
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .apply {
+                    if (open != null) {
+                        action = MainActivity.ACTION_OPEN
+                        putExtra(MainActivity.EXTRA_OPEN, open)
+                    }
+                },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 }

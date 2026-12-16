@@ -16,14 +16,17 @@ import app.planner.core.domain.repository.IMedicationRepository
 import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskRepository
+import app.planner.navigation.Tab
 import app.planner.reminders.ReminderHealth
 import app.planner.reminders.ReminderQuestion
 import app.planner.reminders.ReminderQuestions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -132,6 +135,24 @@ class MainViewModel @Inject constructor(
     /** Ответ на вопрос про напоминание: новое напоминание или null — «убрать напоминание». */
     fun answerReminder(taskId: Long, reminder: Reminder?) {
         viewModelScope.launch { commands.setReminder(taskId, reminder) }
+    }
+
+    /**
+     * Какую вкладку открыть, когда приложение открыли из уведомления (например, о дневнике — «Дневник»);
+     * null — ничего особенного, обычный запуск. Ставит [openTab], `PlannerApp` переходит и зовёт [tabOpened].
+     *
+     * Почему через ViewModel, а не сразу: Intent приходит в Activity до того, как нарисована навигация,
+     * а переход делает навигация. ViewModel держит просьбу, пока её не выполнят.
+     */
+    private val _tabToOpen = MutableStateFlow<Tab?>(null)
+    val tabToOpen: StateFlow<Tab?> = _tabToOpen.asStateFlow()
+
+    fun openTab(tab: Tab) {
+        _tabToOpen.value = tab
+    }
+
+    fun tabOpened() {
+        _tabToOpen.value = null
     }
 
     /** Окно «Точное время» закрыли (любым ответом) — больше его не показываем. */

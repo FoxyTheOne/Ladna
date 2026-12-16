@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
 import app.planner.common.DateTexts
+import app.planner.common.rememberNotificationAccess
 import app.planner.common.fitsOnOneLine
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.PaperChip
@@ -70,6 +71,7 @@ import app.planner.core.domain.model.Emotion
 import app.planner.core.domain.model.Energy
 import app.planner.core.domain.model.Mood
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * Вкладка «Дневник» — страница одного дня. Сверху то, что отмечается одним касанием
@@ -93,6 +95,7 @@ fun DiaryDayScreen(
     viewModel: DiaryDayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val reminderOffer by viewModel.reminderOffer.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
         onPauseOrDispose { viewModel.saveNow() }
@@ -110,6 +113,8 @@ fun DiaryDayScreen(
         onRefreshQuestion = viewModel::refreshQuestion,
         onAddQuestion = viewModel::addQuestion,
         onNotes = viewModel::setNotes,
+        reminderOffer = reminderOffer,
+        onReminderOffer = viewModel::answerReminderOffer,
     )
 }
 
@@ -121,6 +126,9 @@ fun DiaryDayScreen(
  * imePadding — отступ снизу на высоту клавиатуры, чтобы поле, в котором пишут, не пряталось под ней.
  * consumeWindowInsets — «нижняя панель уже учтена в contentPadding»: без него отступ под клавиатуру
  * получился бы на высоту панели больше.
+ *
+ * @param reminderOffer показать внизу предложение напоминать о дневнике в это время; null — не показывать.
+ *   [onReminderOffer] — ответ на него: true — «Напоминать», false — «Не надо».
  */
 @Composable
 fun DiaryDayContent(
@@ -136,6 +144,8 @@ fun DiaryDayContent(
     onRefreshQuestion: (index: Int) -> Unit,
     onAddQuestion: () -> Unit,
     onNotes: (String) -> Unit,
+    reminderOffer: LocalTime? = null,
+    onReminderOffer: (on: Boolean) -> Unit = {},
 ) {
     val draft = state.draft
     Column(
@@ -203,6 +213,8 @@ fun DiaryDayContent(
         )
 
         EmotionsSection(draft.emotions, onEmotion)
+
+        reminderOffer?.let { time -> ReminderOffer(time, onReminderOffer) }
     }
 }
 
@@ -464,6 +476,36 @@ private fun EmotionsSection(selected: Set<Emotion>, onEmotion: (Emotion) -> Unit
             shown.forEach { emotion ->
                 PaperChip(stringResource(emotion.labelRes()), emotion in selected, onClick = { onEmotion(emotion) })
             }
+        }
+    }
+}
+
+/**
+ * Тихое предложение внизу страницы: «Напоминать о дневнике в 21:00? Только в те дни, когда ничего
+ * не записано…» и две кнопки — «Напоминать» и «Не надо». Появляется один раз, с третьей записи
+ * (DiaryReminder.offerVisible); после любого ответа исчезает навсегда, дальше — только в настройках.
+ *
+ * «Напоминать» сперва спрашивает разрешение на уведомления (Android 13+, см. NotificationAccess) —
+ * сейчас понятно, зачем оно, — а потом включает напоминание, что бы ни ответили: выключенные уведомления
+ * видно в настройках, и там же их можно включить.
+ *
+ * Кнопки — в FlowRow: с крупным шрифтом вторая переносится на новую строку, а не обрезается.
+ */
+@Composable
+private fun ReminderOffer(time: LocalTime, onAnswer: (on: Boolean) -> Unit) {
+    val notifications = rememberNotificationAccess()
+    DashedRule(Modifier.padding(top = 16.dp, bottom = 8.dp))
+    Text(
+        stringResource(R.string.diary_reminder_offer, DateTexts.time(time)),
+        color = PlannerTheme.paper.inkMuted,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    FlowRow {
+        TextButton(onClick = { notifications.requestIfNeeded { onAnswer(true) } }) {
+            Text(stringResource(R.string.diary_reminder_on))
+        }
+        TextButton(onClick = { onAnswer(false) }) {
+            Text(stringResource(R.string.diary_reminder_no))
         }
     }
 }

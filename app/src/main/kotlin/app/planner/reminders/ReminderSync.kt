@@ -3,6 +3,7 @@ package app.planner.reminders
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
+import app.planner.core.domain.diary.DiaryReminder
 import app.planner.core.domain.medication.DoseKey
 import app.planner.core.domain.model.DoseTaken
 import app.planner.core.domain.model.Medication
@@ -47,7 +48,8 @@ import javax.inject.Singleton
  *   ReminderReceiver зовёт [syncNow], и встаёт следующий — завтрашний, через неделю…
  * - у лекарства — один, на ближайший звонок о приёме (MedicationReminders.alarmFor): само время приёма,
  *   повтор через 10 минут или «Отложить». Сработал — тоже [syncNow], и встаёт следующий.
- * - вечерняя сводка — один на всё приложение, на ближайший вечер (если сводка включена в настройках).
+ * - вечерняя сводка и напоминание о дневнике — по одному на всё приложение, на ближайший вечер
+ *   (если они включены в настройках).
  *
  * Что ещё нужно помнить — какие будильники мы ставили в прошлый раз. Иначе не узнать, что задачу
  * удалили: в новом списке её просто нет, а её будильник в системе остался. Номера задач, повторений и лекарств
@@ -88,7 +90,7 @@ class ReminderSync @Inject constructor(
         val instances: List<Task>,
         val medications: List<Medication>,
         val taken: List<DoseTaken>,
-        /** Настройки — для будильника вечерней сводки (включена ли и во сколько). */
+        /** Настройки — для будильников вечерней сводки и дневника (включены ли и во сколько). */
         val settings: PlannerSettings = PlannerSettings(),
     )
 
@@ -281,6 +283,15 @@ class ReminderSync @Inject constructor(
             scheduler.scheduleSummary(if (todayAt > now) todayAt else todayAt.plusDays(1))
         } else {
             scheduler.cancelSummary()
+        }
+
+        // --- Дневник: тоже один будильник, на ближайший вечер. Писали ли в этот день — проверит
+        // ReminderReceiver в момент звонка: запись ещё может появиться ---
+        if (settings.diaryReminder) {
+            scheduler.scheduleDiary(DiaryReminder.nextAt(now, settings.diaryReminderTime))
+        } else {
+            scheduler.cancelDiary()
+            notifications.dismissDiary()
         }
 
         // Уведомления в шторке — только о том, о чём ещё есть смысл напоминать. Отметили задачу

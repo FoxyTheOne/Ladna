@@ -1,5 +1,6 @@
 package app.planner
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.ThemeMode
 import app.planner.navigation.PlannerApp
+import app.planner.navigation.Tab
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
@@ -27,6 +29,18 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        /**
+         * Открыть не «Сегодня», а другое место: уведомление кладёт это «дополнение» (extra) в Intent,
+         * с которым запускает приложение (см. ReminderNotifications.openApp). Значение — куда: [OPEN_DIARY].
+         */
+        const val EXTRA_OPEN = "planner.open"
+        const val OPEN_DIARY = "diary"
+
+        /** Действие такого Intent — чтобы Android не путал его с обычным «открыть приложение». */
+        const val ACTION_OPEN = "app.planner.action.OPEN"
+    }
+
     // `by viewModels()` — получить ViewModel этого окна. Hilt сам передаст ей репозиторий настроек.
     // При повороте экрана вернётся тот же объект, а не новый.
     private val viewModel: MainViewModel by viewModels()
@@ -35,6 +49,11 @@ class MainActivity : ComponentActivity() {
         // Заставку нужно включить до super.onCreate: она заменяет тему Theme.Planner.Starting на основную
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        // Открыли из уведомления — запомнить, куда перейти. Только при настоящем запуске
+        // (savedInstanceState == null): после поворота экрана Activity создаётся заново с тем же Intent,
+        // и без этой проверки дневник открывался бы снова при каждом повороте
+        if (savedInstanceState == null) handleOpen(intent)
 
         // Держим заставку, пока настройки не прочитаны с диска — тогда первый кадр
         // сразу будет в выбранной теме, без мигания «графит → чернильная»
@@ -79,6 +98,8 @@ class MainActivity : ComponentActivity() {
 
             // Окно «Точное время» — один раз, после первого напоминания
             val showExactAlarmOffer by viewModel.showExactAlarmOffer.collectAsStateWithLifecycle()
+            // Какую вкладку открыть (из уведомления); null — никакую
+            val tabToOpen by viewModel.tabToOpen.collectAsStateWithLifecycle()
 
             PlannerTheme(
                 mode = current.themeMode,
@@ -93,8 +114,26 @@ class MainActivity : ComponentActivity() {
                     onReminderAnswer = viewModel::answerReminder,
                     showExactAlarmOffer = showExactAlarmOffer,
                     onExactAlarmOfferClosed = viewModel::closeExactAlarmOffer,
+                    tabToOpen = tabToOpen,
+                    onTabOpened = viewModel::tabOpened,
                 )
             }
+        }
+    }
+
+    /**
+     * Приложение уже было открыто, и его снова открыли — например, нажав на уведомление.
+     * Тогда Android не создаёт окно заново, а присылает новый Intent сюда.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleOpen(intent)
+    }
+
+    /** Если в [intent] есть «открыть дневник» ([EXTRA_OPEN]) — попросить навигацию перейти на вкладку. */
+    private fun handleOpen(intent: Intent?) {
+        when (intent?.getStringExtra(EXTRA_OPEN)) {
+            OPEN_DIARY -> viewModel.openTab(Tab.DIARY)
         }
     }
 }

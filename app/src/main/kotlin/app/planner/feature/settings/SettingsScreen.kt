@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.LocalCafe
@@ -66,6 +67,7 @@ import app.planner.reminders.ChannelState
 import app.planner.reminders.ReminderHealth
 import app.planner.reminders.ReminderNotifications
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Страница автора на Boosty — та же, что в RadioJourney. */
 private const val DONATE_URL = "https://boosty.to/foxynest/donate"
@@ -308,11 +310,32 @@ fun SettingsContent(
                     onOpenSystem = { onOpenChannel(ReminderNotifications.CHANNEL_MEDICATIONS) },
                 )
                 DashedRule()
-                EveningSummaryRows(
-                    settings = settings,
+                DailyNotificationRows(
+                    icon = Icons.Outlined.Bedtime,
+                    title = R.string.channel_summary,
+                    hint = R.string.summary_setting_hint,
+                    on = settings.eveningSummary,
+                    time = settings.eveningSummaryTime,
+                    sound = settings.eveningSummarySound,
                     state = channels.summary,
-                    onUpdate = onUpdate,
+                    onSwitch = { on -> onUpdate { it.copy(eveningSummary = on) } },
+                    onTime = { time -> onUpdate { it.copy(eveningSummaryTime = time) } },
+                    onSound = { sound -> onUpdate { it.copy(eveningSummarySound = sound) } },
                     onOpenSystem = { onOpenChannel(ReminderNotifications.CHANNEL_SUMMARY) },
+                )
+                DashedRule()
+                DailyNotificationRows(
+                    icon = Icons.Outlined.EditNote,
+                    title = R.string.channel_diary,
+                    hint = R.string.diary_reminder_setting_hint,
+                    on = settings.diaryReminder,
+                    time = settings.diaryReminderTime,
+                    sound = settings.diaryReminderSound,
+                    state = channels.diary,
+                    onSwitch = { on -> onUpdate { it.copy(diaryReminder = on) } },
+                    onTime = { time -> onUpdate { it.copy(diaryReminderTime = time) } },
+                    onSound = { sound -> onUpdate { it.copy(diaryReminderSound = sound) } },
+                    onOpenSystem = { onOpenChannel(ReminderNotifications.CHANNEL_DIARY) },
                 )
             } else {
                 NotificationRow(
@@ -408,49 +431,61 @@ data class ChannelStates(
     val habits: ChannelState,
     val medications: ChannelState,
     val summary: ChannelState,
+    val diary: ChannelState,
 )
 
 /**
- * Вечерняя сводка в настройках:
+ * Ежедневное уведомление в настройках — вечерняя сводка или напоминание о дневнике:
  * - «Вечерняя сводка · Если завтра есть дела со временем» и переключатель;
- * - если включена — «Время · 20:00» (тап — циферблат) и «Звук» (как у каналов напоминаний, см. [SoundRow]).
+ * - если включено — «Время · 20:00» (тап — циферблат) и «Звук» (как у каналов напоминаний, см. [SoundRow]).
+ *
+ * Строки у обоих одинаковые, отличаются только тексты и какие поля настроек меняются —
+ * поэтому одна функция, а что именно менять, передают лямбды [onSwitch], [onTime] и [onSound].
+ *
+ * @param on включено ли; [time] — во сколько; [sound] — со звуком ли.
  */
 @Composable
-private fun EveningSummaryRows(
-    settings: PlannerSettings,
+private fun DailyNotificationRows(
+    icon: ImageVector,
+    @StringRes title: Int,
+    @StringRes hint: Int,
+    on: Boolean,
+    time: LocalTime,
+    sound: Boolean,
     state: ChannelState,
-    onUpdate: ((PlannerSettings) -> PlannerSettings) -> Unit,
+    onSwitch: (Boolean) -> Unit,
+    onTime: (LocalTime) -> Unit,
+    onSound: (Boolean) -> Unit,
     onOpenSystem: () -> Unit,
 ) {
     var pickTime by rememberSaveable { mutableStateOf(false) }
-    val on = settings.eveningSummary
     NotificationRow(
-        icon = Icons.Outlined.Bedtime,
-        title = stringResource(R.string.channel_summary),
-        subtitle = stringResource(R.string.summary_setting_hint),
-        onClick = { onUpdate { it.copy(eveningSummary = !on) } },
+        icon = icon,
+        title = stringResource(title),
+        subtitle = stringResource(hint),
+        onClick = { onSwitch(!on) },
     ) {
-        Switch(checked = on, onCheckedChange = { checked -> onUpdate { it.copy(eveningSummary = checked) } })
+        Switch(checked = on, onCheckedChange = onSwitch)
     }
     if (on) {
         NotificationRow(
             icon = Icons.Outlined.Schedule,
             title = stringResource(R.string.summary_time),
-            subtitle = DateTexts.time(settings.eveningSummaryTime),
+            subtitle = DateTexts.time(time),
             onClick = { pickTime = true },
         )
         SoundRow(
             title = R.string.summary_sound,
-            sound = settings.eveningSummarySound,
+            sound = sound,
             state = state,
-            onToggle = { sound -> onUpdate { it.copy(eveningSummarySound = sound) } },
+            onToggle = onSound,
             onOpenSystem = onOpenSystem,
         )
     }
     if (pickTime) {
         PlannerTimePickerDialog(
-            initial = settings.eveningSummaryTime,
-            onPick = { time -> pickTime = false; onUpdate { it.copy(eveningSummaryTime = time) } },
+            initial = time,
+            onPick = { picked -> pickTime = false; onTime(picked) },
             onDismiss = { pickTime = false },
         )
     }
@@ -461,6 +496,7 @@ private fun readChannels(context: Context) = ChannelStates(
     habits = ReminderHealth.channelState(context, ReminderNotifications.CHANNEL_HABITS),
     medications = ReminderHealth.channelState(context, ReminderNotifications.CHANNEL_MEDICATIONS),
     summary = ReminderHealth.channelState(context, ReminderNotifications.CHANNEL_SUMMARY),
+    diary = ReminderHealth.channelState(context, ReminderNotifications.CHANNEL_DIARY),
 )
 
 /**

@@ -589,4 +589,12 @@
         <item quantity="many">%1$s — %2$d дней</item>
         <item quantity="other">%1$s — %2$d дня</item>
     </plurals>
+
+    <!-- Дневник: вечернее напоминание -->
+    <string name="channel_diary">Дневник</string>
+    <string name="channel_diary_desc">Вопрос дня вечером, если в дневнике ещё ничего не записано</string>
+    <string name="diary_reminder_setting_hint">Если в этот день ещё ничего не записано</string>
+    <string name="diary_reminder_offer">Напоминать о дневнике в %1$s? Только в те дни, когда ничего не записано. Время можно поменять в настройках.</string>
+    <string name="diary_reminder_on">Напоминать</string>
+    <string name="diary_reminder_no">Не надо</string>
 </resources>

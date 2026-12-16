@@ -4,6 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import app.planner.common.TaskCommands
+import app.planner.core.domain.diary.DiaryDay
+import app.planner.core.domain.diary.DiaryQuestions
+import app.planner.core.domain.diary.DiaryReminder
 import app.planner.core.domain.medication.Dose
 import app.planner.core.domain.medication.DoseKey
 import app.planner.core.domain.model.TaskStatus
@@ -11,10 +14,13 @@ import app.planner.core.domain.recurrence.Recurrence
 import app.planner.core.domain.preview.DayPreview
 import app.planner.core.domain.reminder.MedicationReminders
 import app.planner.core.domain.reminder.Reminders
+import app.planner.core.domain.repository.IDiaryRepository
 import app.planner.core.domain.repository.IMedicationRepository
 import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskRepository
+import app.planner.feature.diary.DiaryBank
+import app.planner.reminders.ReminderReceiver.Companion.ACTION_DIARY_REMINDER
 import app.planner.reminders.ReminderReceiver.Companion.ACTION_DONE
 import app.planner.reminders.ReminderReceiver.Companion.ACTION_DOSE_DISMISSED
 import app.planner.reminders.ReminderReceiver.Companion.ACTION_DOSE_SNOOZE
@@ -60,6 +66,7 @@ import javax.inject.Inject
  *
  * И [ACTION_TEST] — пробное напоминание со страницы «Надёжность напоминаний».
  * И [ACTION_EVENING_SUMMARY] — вечерняя сводка: что завтра.
+ * И [ACTION_DIARY_REMINDER] — напоминание о дневнике с вопросом дня.
  *
  * BroadcastReceiver — маленький «приёмник» сигналов от системы. Android создаёт его на один
  * сигнал, вызывает [onReceive] и сразу о нём забывает. Работать долго ему нельзя: на всё около
@@ -86,6 +93,7 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_DOSE_SNOOZE = "app.planner.action.DOSE_SNOOZE"
         const val ACTION_DOSE_DISMISSED = "app.planner.action.DOSE_DISMISSED"
         const val ACTION_EVENING_SUMMARY = "app.planner.action.EVENING_SUMMARY"
+        const val ACTION_DIARY_REMINDER = "app.planner.action.DIARY_REMINDER"
         const val EXTRA_TASK_ID = "taskId"
         const val EXTRA_RULE_ID = "ruleId"
         const val EXTRA_MEDICATION_ID = "medicationId"
@@ -106,6 +114,9 @@ class ReminderReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var medications: IMedicationRepository
+
+    @Inject
+    lateinit var diary: IDiaryRepository
 
     @Inject
     lateinit var settings: ISettingsRepository
@@ -130,6 +141,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     // Пробное — без задачи: просто показать уведомление (с выбранным в настройках звуком)
                     ACTION_TEST -> notifications.showTest()
                     ACTION_EVENING_SUMMARY -> onEveningSummary()
+                    ACTION_DIARY_REMINDER -> onDiaryReminder(context)
                     ACTION_REMIND, ACTION_DONE, ACTION_SNOOZE -> onTask(intent)
                     ACTION_REMIND_RULE, ACTION_RULE_DONE, ACTION_RULE_SNOOZE -> onRuleDay(intent)
                     ACTION_REMIND_DOSE, ACTION_DOSE_TAKEN, ACTION_DOSE_SNOOZE, ACTION_DOSE_DISMISSED -> onDose(intent)
@@ -230,6 +242,27 @@ class ReminderReceiver : BroadcastReceiver() {
         }
         // Наступил вечер — виджет, у которого «завтра — вечером», сразу показывает и завтрашний день
         widgetUpdater.updateAll()
+        sync.syncNow()
+    }
+
+    /**
+     * Напоминание о дневнике. День — тот, что откроет дневник (DiaryDay: после полуночи — ещё вчерашний),
+     * вопрос — тот же вопрос дня, что встанет на странице. В этот день уже что-то записано — молчим
+     * (DiaryReminder.question вернёт null). Потом — syncNow: встанет будильник на следующий вечер.
+     */
+    private suspend fun onDiaryReminder(context: Context) {
+        if (settings.settings.first().diaryReminder) {
+            val date = DiaryDay.of(LocalDateTime.now())
+            val question = DiaryReminder.question(
+                entry = diary.observeEntry(date).first(),
+                date = date,
+                bank = DiaryBank.questions,
+                answered = diary.answeredSince(date.minusDays(DiaryQuestions.REPEAT_GAP_DAYS.toLong())),
+            )
+            // Текст вопроса — из ресурсов, на языке приложения (context приёмника знает выбранный язык)
+            val text = question?.let { DiaryBank.textOf(it.key) }?.let(context::getString)
+            if (text != null) notifications.showDiary(text)
+        }
         sync.syncNow()
     }
 

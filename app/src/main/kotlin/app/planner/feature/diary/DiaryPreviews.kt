@@ -10,12 +10,13 @@ import app.planner.core.domain.model.Emotion
 import app.planner.core.domain.model.Energy
 import app.planner.core.domain.model.Mood
 import app.planner.preview.SampleData
+import java.time.LocalTime
 
 /*
  * Превью дневника: страница дня и лента. Откройте файл в Android Studio и включите вид «Split».
  */
 
-/** Вечер: настроение и силы отмечены, на вопрос ответили, добавили второй, выбраны два слова. */
+/** Вечер: настроение и силы отмечены, на вопрос ответили, добавили второй, выбраны два слова; внизу — предложение напоминать. */
 @PlannerScreenPreviews
 @Composable
 private fun DiaryDayPreview() {
@@ -49,6 +50,8 @@ private fun DiaryDayPreview() {
             onRefreshQuestion = {},
             onAddQuestion = {},
             onNotes = {},
+            // Предложение напоминать — как оно выглядит внизу страницы (на деле — с третьей записи)
+            reminderOffer = LocalTime.of(21, 0),
         )
     }
 }

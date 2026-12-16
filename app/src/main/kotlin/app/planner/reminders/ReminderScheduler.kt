@@ -15,7 +15,8 @@ import javax.inject.Singleton
 /**
  * «Будильник» Android для напоминаний: поставить и снять будильник задачи ([schedule], [cancel]),
  * лекарства ([scheduleMedication], [cancelMedication])
- * или повторения ([scheduleRule], [cancelRule]), будильник вечерней сводки ([scheduleSummary], [cancelSummary])
+ * или повторения ([scheduleRule], [cancelRule]), будильник вечерней сводки ([scheduleSummary], [cancelSummary]),
+ * напоминания о дневнике ([scheduleDiary], [cancelDiary])
  * и пробный будильник ([scheduleTest]).
  *
  * Как это устроено в Android. Приложение не может «ждать» до 10:00 — его процесс в любой момент
@@ -113,6 +114,30 @@ class ReminderScheduler @Inject constructor(
             it.cancel()
         }
     }
+
+    /**
+     * Будильник напоминания о дневнике — на [at] (ближайший вечер). Как у сводки, он один на всё
+     * приложение; номер 0 у них общий, но Android различает их по действию (ACTION_DIARY_REMINDER).
+     */
+    fun scheduleDiary(at: LocalDateTime) {
+        diaryPendingIntent(PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
+    }
+
+    /** Снять будильник дневника — напоминание выключили в настройках. */
+    fun cancelDiary() {
+        diaryPendingIntent(PendingIntent.FLAG_NO_CREATE)?.let {
+            alarms.cancel(it)
+            it.cancel()
+        }
+    }
+
+    private fun diaryPendingIntent(flags: Int): PendingIntent? =
+        PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_DIARY_REMINDER),
+            flags or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     private fun summaryPendingIntent(flags: Int): PendingIntent? =
         PendingIntent.getBroadcast(

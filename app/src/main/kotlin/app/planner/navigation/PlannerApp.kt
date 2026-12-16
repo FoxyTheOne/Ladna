@@ -86,6 +86,7 @@ import java.time.LocalDate
  * @param onUndo что сделать, когда в Snackbar нажали «Отменить».
  * Кнопка «Показать» (UiMessage.show) переходит прямо здесь: navController есть только у каркаса.
  * @param reminderQuestions вопросы «задачу перенесли — что с напоминанием?»; [onReminderAnswer] — ответ на них.
+ * @param tabToOpen на какую вкладку перейти (приложение открыли из уведомления о дневнике); [onTabOpened] — перешли.
  */
 @Composable
 fun PlannerApp(
@@ -95,6 +96,8 @@ fun PlannerApp(
     onReminderAnswer: (taskId: Long, reminder: Reminder?) -> Unit,
     showExactAlarmOffer: Boolean,
     onExactAlarmOfferClosed: () -> Unit,
+    tabToOpen: Tab? = null,
+    onTabOpened: () -> Unit = {},
 ) {
     // rememberNavController создаёт «пульт» навигации один раз и помнит его между перерисовками
     val navController = rememberNavController()
@@ -142,6 +145,18 @@ fun PlannerApp(
         // padding — отступы, которые Scaffold просит соблюдать: снизу высота панели вкладок,
         // сверху — строка состояния телефона. Каждый экран получает их как contentPadding
         PlannerNavHost(navController = navController, padding = padding)
+    }
+
+    // Открыли из уведомления о дневнике — перейти на вкладку «Дневник», на сегодняшнюю страницу.
+    // Как переход по вкладке, только без restoreState: даже если в дневнике была открыта лента,
+    // уведомление ведёт к вопросу дня. Перешли — сообщаем, что просьба выполнена (иначе она осталась бы висеть)
+    LaunchedEffect(tabToOpen) {
+        val tab = tabToOpen ?: return@LaunchedEffect
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+        }
+        onTabOpened()
     }
 }
 

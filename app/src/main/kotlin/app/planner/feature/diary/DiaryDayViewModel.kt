@@ -7,23 +7,30 @@ import app.planner.common.TodayClock
 import app.planner.core.domain.diary.AnsweredQuestion
 import app.planner.core.domain.diary.DiaryDay
 import app.planner.core.domain.diary.DiaryQuestions
+import app.planner.core.domain.diary.DiaryReminder
 import app.planner.core.domain.model.Emotion
 import app.planner.core.domain.model.Energy
 import app.planner.core.domain.model.Mood
 import app.planner.core.domain.repository.IDiaryRepository
+import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.navigation.Routes
+import app.planner.reminders.ReminderNotifications
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import javax.inject.Inject
 
 /**
@@ -70,6 +77,8 @@ class DiaryDayViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val diary: IDiaryRepository,
     private val todayClock: TodayClock,
+    private val settingsRepository: ISettingsRepository,
+    private val notifications: ReminderNotifications,
 ) : ViewModel() {
 
     private val bank = DiaryBank.questions
@@ -89,6 +98,30 @@ class DiaryDayViewModel @Inject constructor(
         },
     )
     val state: StateFlow<DiaryDayUiState> = _state.asStateFlow()
+
+    /**
+     * Показать ли внизу страницы «Напоминать о дневнике в 21:00?» — правило в DiaryReminder.offerVisible
+     * (с третьей записи, один раз). Время в вопросе — из настроек; null — предложения нет.
+     * Только на сегодняшней странице: на странице прошлого дня из ленты оно ни к чему.
+     *
+     * combine пересчитывает при каждой новой записи и при изменении настроек: ответила «Напоминать»
+     * или «Не надо» — настройки поменялись, и предложение исчезло само.
+     */
+    val reminderOffer: StateFlow<LocalTime?> =
+        if (fixedDate != null) {
+            MutableStateFlow(null)
+        } else {
+            combine(diary.observeEntries(), settingsRepository.settings) { entries, settings ->
+                settings.diaryReminderTime.takeIf { DiaryReminder.offerVisible(entries.size, settings) }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        }
+
+    /** Ответ на предложение: [on] — «Напоминать», иначе «Не надо». Больше не предлагаем в любом случае. */
+    fun answerReminderOffer(on: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.update { it.copy(diaryReminder = it.diaryReminder || on, diaryReminderOfferShown = true) }
+        }
+    }
 
     /** История ответов — для выбора вопроса. Читается вместе с записью дня. */
     private var answered: List<AnsweredQuestion> = emptyList()
@@ -120,6 +153,8 @@ class DiaryDayViewModel @Inject constructor(
             load(fixedDate)
             return
         }
+        // Дневник открыли — вечернее напоминание о нём своё дело сделало, убираем его из шторки
+        notifications.dismissDiary()
         val night = DiaryDay.isNight(now.toLocalTime())
         val shown = _state.value.draft.date
         val keep = night && (shown == today || shown == today.minusDays(1))
