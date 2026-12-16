@@ -635,4 +635,6 @@
     <string name="review_next">Далей</string>
     <string name="review_to_planning">Далей: планаванне</string>
     <string name="review_skip">Прапусціць</string>
+    <string name="review_card">Падвесці тыдзень?</string>
+    <string name="review_card_open">Падвесці</string>
 </resources>

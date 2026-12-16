@@ -35,6 +35,11 @@ data class TodayUiState(
     val tomorrowTimed: List<Task> = emptyList(),
     val overdue: Map<OverdueGroup, List<Task>> = emptyMap(),
     val showOverdueBanner: Boolean = false,
+    /**
+     * Карточка «Подвести неделю?»: какую неделю подводить (первый день); null — карточки нет.
+     * Появляется в последний день недели и, если не дошли, в первый день следующей (WeeklyReview.cardVisible).
+     */
+    val reviewWeek: LocalDate? = null,
     val lists: List<TaskList> = emptyList(),
     /** Все цели — для подписи под шагом цели и для «Помогает цели» в редакторе привычки. */
     val goals: List<Goal> = emptyList(),

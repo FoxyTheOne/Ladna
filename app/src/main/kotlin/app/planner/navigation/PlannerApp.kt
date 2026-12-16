@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -171,10 +172,7 @@ fun PlannerApp(
     // уведомление ведёт к вопросу дня. Перешли — сообщаем, что просьба выполнена (иначе она осталась бы висеть)
     LaunchedEffect(tabToOpen) {
         val tab = tabToOpen ?: return@LaunchedEffect
-        navController.navigate(tab.route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-        }
+        navController.openTab(tab, restore = false)
         onTabOpened()
     }
 }
@@ -266,19 +264,7 @@ private fun BottomTabs(navController: NavHostController, destination: NavDestina
                         // самому экрану через его savedStateHandle — «Неделя» вернётся к текущей неделе
                         navController.currentBackStackEntry?.savedStateHandle?.set(Routes.TAB_RESELECTED, true)
                     } else {
-                        navController.navigate(tab.route) {
-                            // Стандартный рецепт для вкладок:
-                            // - popUpTo(начальный экран) — не копить историю: если пройти
-                            //   Сегодня → Неделя → Списки, «Назад» вернёт на «Сегодня», а не по всем вкладкам;
-                            // - saveState / restoreState — запомнить, где человек был внутри вкладки
-                            //   (например, в списке «Книги»), и вернуть туда же при возврате на вкладку;
-                            // - launchSingleTop — не открывать второй экземпляр той же вкладки.
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                        navController.openTab(tab)
                     }
                 },
                 icon = { Icon(tab.icon, null) },
@@ -313,6 +299,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenHabits = { navController.navigate(Routes.HABITS) },
                 onOpenGoal = openGoal,
+                onOpenReview = { weekStart -> navController.navigate(Routes.review(weekStart)) },
                 contentPadding = padding
             )
         }
@@ -324,6 +311,10 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
             val reselected by entry.savedStateHandle
                 .getStateFlow(Routes.TAB_RESELECTED, false)
                 .collectAsStateWithLifecycle()
+            // Пришли из обзора недели: какую неделю планировать (epochDay); null — ничего не просили
+            val planWeek by entry.savedStateHandle
+                .getStateFlow<Long?>(Routes.PLAN_WEEK, null)
+                .collectAsStateWithLifecycle()
             WeekScreen(
                 onOpenDay = { date -> navController.navigate(Routes.day(date)) },
                 onOpenGoal = openGoal,
@@ -331,6 +322,8 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 onOpenReview = { weekStart -> navController.navigate(Routes.review(weekStart)) },
                 tabReselected = reselected,
                 onTabReselectHandled = { entry.savedStateHandle[Routes.TAB_RESELECTED] = false },
+                planWeek = planWeek?.let(LocalDate::ofEpochDay),
+                onPlanWeekHandled = { entry.savedStateHandle[Routes.PLAN_WEEK] = null },
             )
         }
 
@@ -441,8 +434,17 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 // Запись дневника — во вкладке «Дневник»; закрытый дневник там спросит отпечаток (DiaryLockGate)
                 onOpenDiaryDay = { date -> navController.navigate(Routes.diaryDay(date)) },
                 onOpenGoal = openGoal,
-                // Пока просто закрываем обзор; переход к планированию следующей недели — следующий шаг работы
-                onPlan = navController::popBackStack,
+                onPlan = { week ->
+                    // Закрываем обзор и идём на «Неделю». Открыли обзор с «Недели» — она уже под ним;
+                    // с «Сегодня» — переходим на вкладку, а popBackStack(…, inclusive = false) убирает
+                    // то, что могло остаться открытым внутри неё (например, экран дня)
+                    navController.popBackStack()
+                    if (navController.currentDestination?.route != Tab.WEEK.route) {
+                        navController.openTab(Tab.WEEK)
+                        navController.popBackStack(Tab.WEEK.route, inclusive = false)
+                    }
+                    navController.getBackStackEntry(Tab.WEEK.route).savedStateHandle[Routes.PLAN_WEEK] = week.toEpochDay()
+                },
                 contentPadding = padding,
             )
         }
@@ -459,3 +461,24 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
  */
 private fun NavDestination?.isInside(tab: Tab): Boolean =
     this?.hierarchy?.any { it.route == tab.route } == true
+
+/**
+ * Перейти на вкладку [tab] — так же, как нажатием в нижней панели.
+ *
+ * Стандартный рецепт для вкладок:
+ * - popUpTo(начальный экран) — не копить историю: если пройти
+ *   Сегодня → Неделя → Списки, «Назад» вернёт на «Сегодня», а не по всем вкладкам;
+ * - saveState / restoreState — запомнить, где человек был внутри вкладки
+ *   (например, в списке «Книги»), и вернуть туда же при возврате на вкладку;
+ * - launchSingleTop — не открывать второй экземпляр той же вкладки.
+ *
+ * @param restore вернуть то, что было открыто внутри вкладки. false — открыть её первый экран
+ *   (уведомление о дневнике ведёт к вопросу дня, даже если в дневнике была открыта лента).
+ */
+private fun NavController.openTab(tab: Tab, restore: Boolean = true) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = restore
+    }
+}

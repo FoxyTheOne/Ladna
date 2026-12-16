@@ -634,4 +634,6 @@
     <string name="review_next">Дальше</string>
     <string name="review_to_planning">Дальше: планирование</string>
     <string name="review_skip">Пропустить</string>
+    <string name="review_card">Подвести неделю?</string>
+    <string name="review_card_open">Подвести</string>
 </resources>

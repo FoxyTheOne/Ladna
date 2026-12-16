@@ -63,14 +63,14 @@ import java.time.LocalDate
  *
  * @param onOpenDiaryDay открыть запись дневника за день (ссылки «Хорошие дни» и точки на графике).
  * @param onOpenGoal открыть цель — «Добавить шаг» у цели, которая ждёт шага.
- * @param onPlan перейти к планированию следующей недели.
+ * @param onPlan перейти к планированию недели (приходит первый день следующей за подведённой).
  */
 @Composable
 fun ReviewScreen(
     onBack: () -> Unit,
     onOpenDiaryDay: (LocalDate) -> Unit,
     onOpenGoal: (Long) -> Unit,
-    onPlan: () -> Unit,
+    onPlan: (weekStart: LocalDate) -> Unit,
     contentPadding: PaddingValues,
     viewModel: ReviewViewModel = hiltViewModel(),
 ) {
@@ -83,7 +83,7 @@ fun ReviewScreen(
         contentPadding = contentPadding,
         onBack = onBack,
         onStep = viewModel::showStep,
-        onPlan = onPlan,
+        onPlan = { onPlan(viewModel.finish()) },
         summaryActions = SummaryActions(onToggleHabit = viewModel::toggleHabit, onOpenDiaryDay = onOpenDiaryDay),
         cleanupActions = CleanupActions(
             onComplete = viewModel::complete,

@@ -66,6 +66,12 @@ data class PlannerSettings(
      * Закрыт только дневник: задачи, неделя и списки открываются как обычно.
      */
     val diaryLock: Boolean = false,
+    /**
+     * Первый день последней недели, которую подвели в обзоре или у которой закрыли карточку
+     * «Подвести неделю?» на «Сегодня»; null — ещё ни разу. По ней карточка понимает, что спрашивать
+     * про эту неделю больше не надо (см. WeeklyReview.cardVisible).
+     */
+    val reviewHandledWeek: LocalDate? = null,
 ) {
     /** В какую часть дня попадает задача с точным временем. */
     fun partOfDayFor(time: LocalTime): PartOfDay = when {

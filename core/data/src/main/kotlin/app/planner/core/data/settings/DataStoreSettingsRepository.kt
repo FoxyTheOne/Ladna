@@ -61,6 +61,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val diaryReminderSound = booleanPreferencesKey("diary_reminder_sound")
         val diaryReminderOfferShown = booleanPreferencesKey("diary_reminder_offer_shown")
         val diaryLock = booleanPreferencesKey("diary_lock")
+        val reviewHandledWeek = longPreferencesKey("review_handled_week")
     }
 
     // Подписка, которая видит изменения в dataStore.data (после update()), которая преобразует данные (.map) и рассылает подписчикам на settings.
@@ -99,6 +100,8 @@ class DataStoreSettingsRepository @Inject constructor(
             prefs[Keys.diaryReminderSound] = new.diaryReminderSound
             prefs[Keys.diaryReminderOfferShown] = new.diaryReminderOfferShown
             prefs[Keys.diaryLock] = new.diaryLock
+            val reviewed = new.reviewHandledWeek
+            if (reviewed != null) prefs[Keys.reviewHandledWeek] = reviewed.toEpochDay() else prefs.remove(Keys.reviewHandledWeek)
         }
     }
 
@@ -126,6 +129,7 @@ class DataStoreSettingsRepository @Inject constructor(
             diaryReminderSound = this[Keys.diaryReminderSound] ?: defaults.diaryReminderSound,
             diaryReminderOfferShown = this[Keys.diaryReminderOfferShown] ?: defaults.diaryReminderOfferShown,
             diaryLock = this[Keys.diaryLock] ?: defaults.diaryLock,
+            reviewHandledWeek = this[Keys.reviewHandledWeek]?.let(LocalDate::ofEpochDay),
         )
     }
 

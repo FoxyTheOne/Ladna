@@ -20,7 +20,7 @@ import app.planner.preview.SampleData
  * Нажатия в превью ничего не делают — поэтому все обработчики пустые `{}`.
  */
 
-/** Обычный день: задачи по частям дня, баннер незавершённого и завтрашний приём у врача. */
+/** Обычный день: задачи по частям дня, баннер незавершённого, карточка «Подвести неделю?» и завтрашний приём у врача. */
 @PlannerScreenPreviews
 @Composable
 private fun TodayPreview() {
@@ -42,6 +42,7 @@ private fun TodayPreview() {
             tomorrowTimed = listOf(dentist),
             overdue = mapOf(OverdueGroup.YESTERDAY to listOf(forgotten)),
             showOverdueBanner = true,
+            reviewWeek = today.minusDays(today.dayOfWeek.value - 1L),
             lists = lists,
             // Внизу — повторение на паузе (отпуск на неделю)
             paused = listOf(

@@ -51,6 +51,14 @@ class WeeklyReviewTest {
         assertTrue(WeeklyReview.cardVisible(sunday.plusWeeks(1), monday.plusWeeks(1), handledWeek = monday))
     }
 
+    @Test
+    fun `подведённая неделя запоминается только вперёд`() {
+        assertEquals(monday, WeeklyReview.handled(null, monday))
+        assertEquals(monday, WeeklyReview.handled(monday.minusWeeks(1), monday))
+        // Подвели текущую, потом зашли в обзор прошлой — текущая остаётся подведённой
+        assertEquals(monday, WeeklyReview.handled(monday, monday.minusWeeks(1)))
+    }
+
     // --- Итоги ---
 
     private val stretch =

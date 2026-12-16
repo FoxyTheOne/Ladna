@@ -68,6 +68,12 @@ object Routes {
      */
     const val TAB_RESELECTED = "tab_reselected"
 
+    /**
+     * «Спланировать неделю»: обзор кладёт сюда первый день недели (epochDay) в savedStateHandle «Недели».
+     * «Неделя» показывает эту неделю в режиме планирования и сбрасывает значение в null — как с [TAB_RESELECTED].
+     */
+    const val PLAN_WEEK = "plan_week"
+
     // --- Экран одного дня ---
 
     /** Имя аргумента: какой день открыть. */

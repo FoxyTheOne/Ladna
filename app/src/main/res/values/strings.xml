@@ -610,4 +610,6 @@
     <string name="review_next">Next</string>
     <string name="review_to_planning">Next: planning</string>
     <string name="review_skip">Skip</string>
+    <string name="review_card">Review the week?</string>
+    <string name="review_card_open">Review</string>
 </resources>

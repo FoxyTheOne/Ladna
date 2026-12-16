@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +95,8 @@ import java.time.LocalDate
  *
  * @param tabReselected вкладку «Неделя» нажали ещё раз, когда она уже открыта (см. Routes.TAB_RESELECTED);
  * [onTabReselectHandled] — «нажатие обработано», сбросить флаг.
+ * @param planWeek пришли из обзора недели: показать эту неделю (первый день) сразу в режиме планирования;
+ *   [onPlanWeekHandled] — просьба выполнена, сбросить.
  */
 @Composable
 fun WeekScreen(
@@ -102,6 +106,8 @@ fun WeekScreen(
     onOpenReview: (weekStart: LocalDate) -> Unit = {},
     tabReselected: Boolean = false,
     onTabReselectHandled: () -> Unit = {},
+    planWeek: LocalDate? = null,
+    onPlanWeekHandled: () -> Unit = {},
     viewModel: WeekViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -113,6 +119,14 @@ fun WeekScreen(
         }
     }
     var planning by rememberSaveable { mutableStateOf(false) }
+    // Пришли из обзора — третий шаг «План»: нужная неделя, лоток с незавершённым и списками открыт
+    LaunchedEffect(planWeek) {
+        if (planWeek != null) {
+            viewModel.showWeekOf(planWeek)
+            planning = true
+            onPlanWeekHandled()
+        }
+    }
     var pickSlot by rememberSaveable(stateSaver = SlotSaver) { mutableStateOf<Slot?>(null) }
     // Что открыто в редакторе: задача или правило повторения (с его повторением и паузой); null — закрыт
     var editing by rememberSaveable(stateSaver = EditorTargetSaver) {
@@ -216,8 +230,13 @@ fun WeekContent(
             onThisWeek = onThisWeek,
             onTogglePlanning = onTogglePlanning,
         )
+        // Своя прокрутка у каждой недели: перелистнули (или пришли планировать из обзора) — новая неделя
+        // открывается с первого дня, а не там, докуда прокрутили прошлую. key(неделя) — новая неделя,
+        // новое состояние; после поворота экрана неделя та же, и прокрутка сохраняется
+        val listState = key(state.weekStart) { rememberLazyListState() }
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            state = listState,
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.weight(1f),
         ) {

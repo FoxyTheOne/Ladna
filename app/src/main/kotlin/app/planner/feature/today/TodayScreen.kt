@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,8 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -45,18 +47,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
-import app.planner.common.DragItem
-import app.planner.common.isMovable
-import app.planner.common.rememberDragGroup
-import app.planner.common.rememberDragState
 import app.planner.common.AddSheet
 import app.planner.common.DateTexts
 import app.planner.common.DayItem
 import app.planner.common.DayItemRow
+import app.planner.common.DragItem
 import app.planner.common.EditorTarget
 import app.planner.common.EditorTargetSaver
 import app.planner.common.MedicationEditor
@@ -68,7 +68,11 @@ import app.planner.common.TaskEditorSheet
 import app.planner.common.TaskSaver
 import app.planner.common.asTask
 import app.planner.common.doseText
+import app.planner.common.fittingStyle
+import app.planner.common.isMovable
 import app.planner.common.pausedText
+import app.planner.common.rememberDragGroup
+import app.planner.common.rememberDragState
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.HabitPill
 import app.planner.core.designsystem.component.SectionLabel
@@ -82,10 +86,11 @@ import app.planner.core.domain.model.Task
 import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.recurrence.Occurrence
 import app.planner.core.domain.recurrence.Recurrence
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.Duration
-import java.time.LocalTime
 
 /**
  * Экран «Сегодня» — главный экран приложения.
@@ -105,6 +110,7 @@ fun TodayScreen(
     onOpenSettings: () -> Unit,
     onOpenHabits: () -> Unit,
     onOpenGoal: (Long) -> Unit,
+    onOpenReview: (weekStart: LocalDate) -> Unit,
     contentPadding: PaddingValues,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
@@ -144,6 +150,8 @@ fun TodayScreen(
         onOpenSettings = onOpenSettings,
         onOpenHabits = onOpenHabits,
         onOpenOverdue = { showOverdue = true },
+        onOpenReview = onOpenReview,
+        onCloseReviewCard = viewModel::closeReviewCard,
         onToggle = viewModel::toggle,
         onCompleteOccurrence = viewModel::completeOccurrence,
         onToggleHabit = viewModel::toggleHabit,
@@ -273,6 +281,8 @@ fun TodayContent(
     onAdd: () -> Unit,
     onReorderDay: (ids: List<Long>) -> Unit,
     showYesterday: Boolean = false,
+    onOpenReview: (weekStart: LocalDate) -> Unit = {},
+    onCloseReviewCard: (weekStart: LocalDate) -> Unit = {},
 ) {
     // ПЕРЕТАСКИВАНИЕ дел без времени (DragOrder.kt): в каждом разделе (утро, день, вечер, в любое время)
     // своя группа — дело переставляют внутри его части дня. Дела со временем идут по времени, дни повторений
@@ -319,6 +329,12 @@ fun TodayContent(
 
             if (state.showOverdueBanner) {
                 item { OverdueBanner(count = state.overdueCount, onClick = onOpenOverdue) }
+            }
+
+            state.reviewWeek?.let { week ->
+                item(key = "review") {
+                    ReviewCard(week, onOpen = { onOpenReview(week) }, onNotNow = { onCloseReviewCard(week) })
+                }
             }
 
             // Ряд привычек — если они вообще есть, даже когда сегодня ни одной: тогда в нём только
@@ -411,20 +427,34 @@ fun TodayContent(
 @Composable
 private fun TodayHeader(state: TodayUiState, onOpenSettings: () -> Unit) {
     Row(verticalAlignment = Alignment.Top) {
-        Column(
+        // BoxWithConstraints даёт ширину (maxWidth): с очень крупным шрифтом «Воскресенье» не влезало
+        // и рвалось посередине («Воскресень / е»). Название дня — одно слово, перестроить нечего,
+        // поэтому оно чуть уменьшается (fittingStyle), но не мельче обычного размера
+        BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .padding(top = 8.dp)
         ) {
-            Text(DateTexts.weekday(state.today), style = MaterialTheme.typography.headlineMedium)
-            val progress = if (state.totalCount > 0) {
-                " · " + stringResource(R.string.today_progress, state.doneCount, state.totalCount)
-            } else ""
-            Text(
-                DateTexts.dayMonth(state.today) + progress,
-                style = MaterialTheme.typography.bodyMedium,
-                color = PlannerTheme.paper.inkMuted,
-            )
+            // maxWidth берём здесь: внутри Column своя «область» (ColumnScope), и до ширины коробки оттуда не дотянуться
+            val width = maxWidth
+            Column {
+                val weekday = DateTexts.weekday(state.today)
+                Text(
+                    weekday,
+                    style = fittingStyle(listOf(weekday), width, MaterialTheme.typography.headlineMedium),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val progress = if (state.totalCount > 0) {
+                    " · " + stringResource(R.string.today_progress, state.doneCount, state.totalCount)
+                } else ""
+                Text(
+                    DateTexts.dayMonth(state.today) + progress,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PlannerTheme.paper.inkMuted,
+                )
+            }
         }
         IconButton(onClick = onOpenSettings) {
             Icon(
@@ -565,6 +595,33 @@ private fun OverdueBanner(count: Int, onClick: () -> Unit) {
             color = paper.warningInk,
             style = MaterialTheme.typography.labelLarge
         )
+    }
+}
+
+/**
+ * Карточка «Подвести неделю?» — в последний день недели (и в первый день следующей, если не дошли).
+ * Спокойного цвета, не как баннер незавершённого: это предложение, а не дело.
+ * «Не сейчас» убирает её до следующей недели (TodayViewModel.closeReviewCard).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReviewCard(week: LocalDate, onOpen: () -> Unit, onNotNow: () -> Unit) {
+    val paper = PlannerTheme.paper
+    Column(
+        Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth()
+            .background(paper.highlight, RoundedCornerShape(10.dp))
+            .padding(start = 14.dp, end = 6.dp, top = 12.dp),
+    ) {
+        Text(stringResource(R.string.review_card))
+        // Даты — чтобы в понедельник было понятно, что речь о прошедшей неделе
+        Text(DateTexts.weekRange(week), color = paper.inkMuted, style = MaterialTheme.typography.bodySmall)
+        // FlowRow — кнопки встанут друг под другом, если с крупным шрифтом не влезут в ряд
+        FlowRow(Modifier.align(Alignment.End)) {
+            TextButton(onClick = onNotNow) { Text(stringResource(R.string.action_not_now)) }
+            TextButton(onClick = onOpen) { Text(stringResource(R.string.review_card_open)) }
+        }
     }
 }
 

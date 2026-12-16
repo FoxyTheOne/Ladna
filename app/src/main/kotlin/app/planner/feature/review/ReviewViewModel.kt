@@ -18,6 +18,8 @@ import app.planner.core.domain.review.WeeklyReview
 import app.planner.navigation.Routes
 import app.planner.security.DiaryLock
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -82,7 +84,7 @@ class ReviewViewModel @Inject constructor(
     recurrence: IRecurrenceRepository,
     goals: IGoalRepository,
     diary: IDiaryRepository,
-    settings: ISettingsRepository,
+    private val settings: ISettingsRepository,
     diaryLock: DiaryLock,
     private val commands: TaskCommands,
     todayClock: TodayClock,
@@ -151,6 +153,22 @@ class ReviewViewModel @Inject constructor(
 
     /** «Удалить» — с «Отменить» внизу, как везде. */
     fun delete(task: Task) = viewModelScope.launch { commands.delete(task) }
+
+    /**
+     * «Дальше: планирование» (или «Пропустить»): обзор пройден. Запоминаем неделю, чтобы карточка
+     * «Подвести неделю?» на «Сегодня» больше о ней не спрашивала, и отдаём, какую неделю планировать, —
+     * следующую за подведённой.
+     *
+     * Сохраняем не в viewModelScope: экран обзора сейчас закроется, ViewModel уничтожится вместе с ним
+     * и отменила бы ещё не законченную запись. Отдельный CoroutineScope доживёт до конца записи
+     * (так же сохраняется дневник при уходе со страницы, см. DiaryDayViewModel).
+     */
+    fun finish(): LocalDate {
+        CoroutineScope(Dispatchers.IO).launch {
+            settings.update { it.copy(reviewHandledWeek = WeeklyReview.handled(it.reviewHandledWeek, weekStart)) }
+        }
+        return weekStart.plusWeeks(1)
+    }
 
     /** «Не сейчас» у цели без шагов: до конца этого обзора больше не спрашиваем. */
     fun goalNotNow(goal: Goal) = goalsNotNow.update { it + goal.id }
