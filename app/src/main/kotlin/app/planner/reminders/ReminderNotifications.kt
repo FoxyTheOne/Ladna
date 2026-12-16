@@ -431,47 +431,33 @@ class ReminderNotifications @Inject constructor(
     }
 
     /**
-     * Нажатие на кнопку уведомления — сигнал нашему [ReminderReceiver] с действием [action].
+     * Нажатие на кнопку уведомления — сигнал нашему [ReminderReceiver] с действием [action]
+     * (рецепт — ReminderReceiver.pendingIntent, общий с будильниками).
      * Номер (requestCode) у всех трёх «намерений» задачи один — id задачи, но Android различает
      * их по действию (action): «Готово» и «Отложить» не заменят друг друга и будильник.
      */
-    private fun action(taskId: Long, action: String): PendingIntent =
-        PendingIntent.getBroadcast(
-            context,
-            taskId.toInt(),
-            Intent(context, ReminderReceiver::class.java)
-                .setAction(action)
-                .putExtra(ReminderReceiver.EXTRA_TASK_ID, taskId),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun action(taskId: Long, action: String): PendingIntent? =
+        ReminderReceiver.pendingIntent(context, taskId, action, PendingIntent.FLAG_UPDATE_CURRENT) {
+            putExtra(ReminderReceiver.EXTRA_TASK_ID, taskId)
+        }
 
     /** Кнопка уведомления о дне повторения — тот же приёмник, но с правилом и днём вместо задачи. */
-    private fun ruleAction(ruleId: Long, date: LocalDate, action: String): PendingIntent =
-        PendingIntent.getBroadcast(
-            context,
-            ruleId.toInt(),
-            Intent(context, ReminderReceiver::class.java)
-                .setAction(action)
-                .putExtra(ReminderReceiver.EXTRA_RULE_ID, ruleId)
-                .putExtra(ReminderReceiver.EXTRA_DATE, date.toEpochDay()),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun ruleAction(ruleId: Long, date: LocalDate, action: String): PendingIntent? =
+        ReminderReceiver.pendingIntent(context, ruleId, action, PendingIntent.FLAG_UPDATE_CURRENT) {
+            putExtra(ReminderReceiver.EXTRA_RULE_ID, ruleId)
+            putExtra(ReminderReceiver.EXTRA_DATE, date.toEpochDay())
+        }
 
     /**
      * Кнопка уведомления о приёме (и «смахнули» — deleteIntent): тот же приёмник, с лекарством,
      * днём и временем приёма. Номер — id лекарства, а различает «намерения» действие (action).
      */
-    private fun doseAction(dose: Dose, action: String): PendingIntent =
-        PendingIntent.getBroadcast(
-            context,
-            dose.medication.id.toInt(),
-            Intent(context, ReminderReceiver::class.java)
-                .setAction(action)
-                .putExtra(ReminderReceiver.EXTRA_MEDICATION_ID, dose.medication.id)
-                .putExtra(ReminderReceiver.EXTRA_DATE, dose.date.toEpochDay())
-                .putExtra(ReminderReceiver.EXTRA_TIME, dose.time.toSecondOfDay()),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun doseAction(dose: Dose, action: String): PendingIntent? =
+        ReminderReceiver.pendingIntent(context, dose.medication.id, action, PendingIntent.FLAG_UPDATE_CURRENT) {
+            putExtra(ReminderReceiver.EXTRA_MEDICATION_ID, dose.medication.id)
+            putExtra(ReminderReceiver.EXTRA_DATE, dose.date.toEpochDay())
+            putExtra(ReminderReceiver.EXTRA_TIME, dose.time.toSecondOfDay())
+        }
 
     /**
      * Тап по уведомлению — открыть приложение (на экране «Сегодня»). [requestCode] — id задачи,

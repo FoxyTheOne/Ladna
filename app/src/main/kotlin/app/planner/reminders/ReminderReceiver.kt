@@ -1,5 +1,6 @@
 package app.planner.reminders
 
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -104,6 +105,36 @@ class ReminderReceiver : BroadcastReceiver() {
         /** День повторения — числом дней от 1970 года (LocalDate.toEpochDay). */
         const val EXTRA_DATE = "date"
         const val SNOOZE_MINUTES = 10L
+
+        /**
+         * Сигнал этому приёмнику с действием [action] — «намерение» (PendingIntent), которое Android
+         * выполнит позже: будильник (ReminderScheduler) или кнопка уведомления (ReminderNotifications).
+         * Рецепт один на всех, чтобы будильник ставили и снимали одним и тем же «намерением».
+         *
+         * Android считает два «намерения» одним, если совпадают номер [requestCode] и действие [action],
+         * а дополнения ([extras] — id задачи, день…) не сравнивает. Поэтому:
+         * - «Готово», «Отложить» и будильник задачи 5 — разные (действия разные), хотя номер у всех 5;
+         * - снять будильник можно, собрав такое же «намерение» с флагом FLAG_NO_CREATE.
+         * FLAG_IMMUTABLE — система не может подменить содержимое «намерения» (требование Android 12+).
+         *
+         * @param flags FLAG_UPDATE_CURRENT — создать или обновить; FLAG_NO_CREATE — только найти уже существующее.
+         * @param extras что положить в Intent: `{ putExtra(EXTRA_TASK_ID, id) }`. Лямбда с получателем —
+         *   внутри неё `this` — это Intent, поэтому putExtra пишется без «intent.».
+         * @return null — только с FLAG_NO_CREATE, когда такого «намерения» нет (снимать нечего).
+         */
+        fun pendingIntent(
+            context: Context,
+            requestCode: Long,
+            action: String,
+            flags: Int,
+            extras: Intent.() -> Unit = {},
+        ): PendingIntent? =
+            PendingIntent.getBroadcast(
+                context,
+                requestCode.toInt(),
+                Intent(context, ReminderReceiver::class.java).setAction(action).apply(extras),
+                flags or PendingIntent.FLAG_IMMUTABLE,
+            )
     }
 
     @Inject

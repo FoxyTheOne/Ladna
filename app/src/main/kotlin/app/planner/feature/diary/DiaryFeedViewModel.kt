@@ -9,10 +9,11 @@ import app.planner.core.domain.repository.IDiaryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
-import java.time.LocalDateTime
 import javax.inject.Inject
 
 /**
@@ -39,7 +40,9 @@ data class DiaryFeedUiState(
  * а они на языке приложения, в ресурсах, которые есть у экрана.
  *
  * «Год назад» считаем от дня дневника (DiaryDay): в час ночи это ещё вчерашний день —
- * как и страница, которую дневник в это время открывает.
+ * как и страница, которую дневник в это время открывает. И день, и «сегодня» берём из потока часов
+ * (TodayClock.nowFlow): лента, открытая с вечера, утром сама покажет новый «год назад»
+ * и разрешит выбрать новое «сегодня».
  */
 @HiltViewModel
 class DiaryFeedViewModel @Inject constructor(
@@ -47,15 +50,24 @@ class DiaryFeedViewModel @Inject constructor(
     todayClock: TodayClock,
 ) : ViewModel() {
 
-    private val now = LocalDateTime.now(todayClock.clock)
-    private val diaryDay = DiaryDay.of(now)
-    private val initial = DiaryFeedUiState(today = now.toLocalDate())
+    /**
+     * Пара «сегодня по календарю, день дневника». Часы тикают раз в минуту, а дальше пропускаем
+     * только перемены (distinctUntilChanged): в полночь меняется первое, в 5 утра — второе.
+     */
+    private val days = todayClock.nowFlow
+        .map { now -> now.toLocalDate() to DiaryDay.of(now) }
+        .distinctUntilChanged()
 
-    val state: StateFlow<DiaryFeedUiState> = diary.observeEntries()
-        .map { entries ->
-            initial.copy(entries = entries, yearAgo = DiaryFeed.yearAgo(entries, diaryDay), loaded = true)
-        }
+    // combine — новое состояние, когда изменилось любое из двух: записи в базе или день
+    val state: StateFlow<DiaryFeedUiState> = combine(diary.observeEntries(), days) { entries, (today, diaryDay) ->
+        DiaryFeedUiState(
+            entries = entries,
+            today = today,
+            yearAgo = DiaryFeed.yearAgo(entries, diaryDay),
+            loaded = true,
+        )
+    }
         // WhileSubscribed(5000) — держать подписку ещё 5 секунд после ухода с экрана:
         // при повороте экрана она не рвётся и база не перечитывается
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiaryFeedUiState(today = todayClock.today()))
 }

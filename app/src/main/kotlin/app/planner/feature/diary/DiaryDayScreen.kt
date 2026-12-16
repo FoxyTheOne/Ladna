@@ -208,16 +208,7 @@ fun DiaryDayContent(
         }
 
         SectionLabel(stringResource(R.string.diary_notes), Modifier.padding(top = 8.dp))
-        OutlinedTextField(
-            value = draft.notes,
-            onValueChange = onNotes,
-            placeholder = { Text(stringResource(R.string.diary_notes_hint)) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            minLines = 4,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-        )
+        DiaryTextField(draft.notes, onNotes, stringResource(R.string.diary_notes_hint), minLines = 4)
 
         EmotionsSection(draft.emotions, onEmotion)
 
@@ -424,17 +415,29 @@ private fun QuestionField(
                 }
             }
         }
-        OutlinedTextField(
-            value = question.answer,
-            onValueChange = onAnswer,
-            placeholder = { Text(stringResource(R.string.diary_answer_hint)) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            minLines = 2,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-        )
+        DiaryTextField(question.answer, onAnswer, stringResource(R.string.diary_answer_hint), minLines = 2)
     }
+}
+
+/**
+ * Поле для текста на странице дня — ответа на вопрос или заметок. Одно на двоих, чтобы выглядели
+ * одинаково: на всю ширину, предложения с заглавной буквы (KeyboardCapitalization.Sentences).
+ *
+ * @param hint подсказка в пустом поле («Можно в двух словах»).
+ * @param minLines сколько строк в высоту у пустого поля: у заметок больше места, чем у ответа.
+ */
+@Composable
+private fun DiaryTextField(value: String, onValueChange: (String) -> Unit, hint: String, minLines: Int) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(hint) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        minLines = minLines,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+    )
 }
 
 /**
@@ -443,19 +446,12 @@ private fun QuestionField(
  * Раскрыто или нет — помнит экран (rememberSaveable), а не запись: это не часть дня.
  *
  * Слова — в самом низу страницы, и раскрытые оказались бы за краем экрана. Поэтому при раскрытии
- * страница сама прокручивается к ним: BringIntoViewRequester — «попросить прокрутку показать
- * этот элемент». Просим через кадр (withFrameNanos): сперва слова должны появиться на странице.
+ * страница сама прокручивается к ним (см. [rememberScrollOnExpand]).
  */
 @Composable
 private fun EmotionsSection(selected: Set<Emotion>, onEmotion: (Emotion) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val words = remember { BringIntoViewRequester() }
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            withFrameNanos { }
-            words.bringIntoView()
-        }
-    }
+    val words = rememberScrollOnExpand(expanded)
     // Bottom: у подписи раздела сверху отступ, и по центру стрелка встала бы выше слов
     Row(
         verticalAlignment = Alignment.Bottom,
@@ -489,6 +485,25 @@ private fun EmotionsSection(selected: Set<Emotion>, onEmotion: (Emotion) -> Unit
     }
 }
 
+/**
+ * Раскрыли раздел внизу страницы — прокрутить страницу так, чтобы раскрытое было видно.
+ *
+ * Возвращает BringIntoViewRequester — «просителя»: его ставят модификатором `.bringIntoViewRequester(…)`
+ * на то, что появляется при раскрытии, и он просит прокрутку показать этот элемент.
+ * Просим через кадр (withFrameNanos): сперва раскрытое должно появиться на странице.
+ * Свернули — ничего не делаем.
+ */
+@Composable
+private fun rememberScrollOnExpand(expanded: Boolean): BringIntoViewRequester {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            withFrameNanos { }
+            requester.bringIntoView()
+        }
+    }
+    return requester
+}
 
 /**
  * «Сделано» — тихая строка в самом низу страницы: что сделано в этот день (правило — DiaryDone).
@@ -498,7 +513,7 @@ private fun EmotionsSection(selected: Set<Emotion>, onEmotion: (Emotion) -> Unit
  * названия дел, сколько влезет в строку («…» в конце). Пропущенное не показываем нигде.
  * Нажали — раскрывается полный список: сначала привычки, потом дела по порядку отметки.
  * Раскрыто или нет — помнит экран, как и «Что чувствовалось» (см. [EmotionsSection]); при раскрытии
- * страница сама прокручивается к списку — тем же BringIntoViewRequester.
+ * страница сама прокручивается к списку (см. [rememberScrollOnExpand]).
  *
  * Ничего не сделано — строки нет совсем: без «0 дел».
  */
@@ -506,13 +521,7 @@ private fun EmotionsSection(selected: Set<Emotion>, onEmotion: (Emotion) -> Unit
 private fun DoneSection(done: DoneOfDay) {
     if (done.isEmpty) return
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val list = remember { BringIntoViewRequester() }
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            withFrameNanos { }
-            list.bringIntoView()
-        }
-    }
+    val list = rememberScrollOnExpand(expanded)
     val muted = PlannerTheme.paper.inkMuted
     val summary = when {
         !expanded && done.habits.isNotEmpty() && done.tasks.isNotEmpty() ->
@@ -561,6 +570,7 @@ private fun DoneSection(done: DoneOfDay) {
         }
     }
 }
+
 /**
  * Тихое предложение внизу страницы: «Напоминать о дневнике в 21:00? Только в те дни, когда ничего
  * не записано…» и две кнопки — «Напоминать» и «Не надо». Появляется один раз, с третьей записи

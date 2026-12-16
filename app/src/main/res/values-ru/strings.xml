@@ -603,6 +603,7 @@
     <string name="diary_lock_hint">Отпечатком или паролем телефона</string>
     <string name="diary_lock_unavailable">Сначала включите блокировку экрана в телефоне</string>
     <string name="diary_lock_confirm">Подтвердите, что это вы</string>
+    <string name="diary_lock_backup">В копии есть и дневник. Подтвердите, что это вы</string>
     <string name="diary_locked">Дневник закрыт</string>
     <string name="diary_unlock">Открыть</string>
     <string name="diary_unlock_prompt">Откройте отпечатком или паролем телефона</string>

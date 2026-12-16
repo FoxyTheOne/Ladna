@@ -4,8 +4,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,16 +26,23 @@ class TodayClock @Inject constructor() {
     fun today(): LocalDate = LocalDate.now(clock)
 
     /**
-     * Поток «какое сегодня число». `flow { }` — поток, который мы описываем сами:
-     * раз в минуту проверяем дату и отправляем её (emit).
+     * Поток «который сейчас час». `flow { }` — поток, который мы описываем сами:
+     * раз в минуту смотрим на часы и отправляем время (emit).
+     * Нужен тем, кому мало смены даты: например, день дневника меняется не в полночь, а в 5 утра
+     * (DiaryDay) — лента дневника следит за ним по этому потоку.
+     */
+    val nowFlow: Flow<LocalDateTime> = flow {
+        while (true) {
+            emit(LocalDateTime.now(clock))
+            delay(60_000) // ждём минуту, не блокируя приложение
+        }
+    }
+
+    /**
+     * Поток «какое сегодня число» — дата из [nowFlow].
      * distinctUntilChanged — пропускать дальше только *изменившиеся* значения:
      * подписчики получат дату при подписке и потом — только когда она сменится (в полночь),
      * а не каждую минуту.
      */
-    val todayFlow: Flow<LocalDate> = flow {
-        while (true) {
-            emit(today())
-            delay(60_000) // ждём минуту, не блокируя приложение
-        }
-    }.distinctUntilChanged()
+    val todayFlow: Flow<LocalDate> = nowFlow.map { it.toLocalDate() }.distinctUntilChanged()
 }

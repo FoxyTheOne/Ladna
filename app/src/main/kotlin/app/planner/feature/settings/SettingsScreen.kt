@@ -145,6 +145,21 @@ fun SettingsScreen(
             if (uri != null) viewModel.readForRestore(resolver, uri)
         }
 
+    // В копии весь дневник. Поэтому, если дневник закрыт, экспорт и восстановление сначала тоже
+    // спрашивают отпечаток или пароль: иначе, взяв чужой телефон, дневник можно было бы выгрузить
+    // в файл и прочитать там — или заменить своим. Блокировку экрана с телефона сняли (available = false) —
+    // тогда и сам дневник открыт (см. DiaryLockGate), спрашивать нечем и незачем
+    val backupConfirm = stringResource(R.string.diary_lock_backup)
+    val exportTitle = stringResource(R.string.export_file)
+    val importTitle = stringResource(R.string.import_file)
+    val confirmIfDiaryLocked: (title: String, action: () -> Unit) -> Unit = { title, action ->
+        if (settings.diaryLock && diaryLockAvailable && activity != null) {
+            DiaryLock.authenticate(activity, title, backupConfirm, action)
+        } else {
+            action()
+        }
+    }
+
     SettingsContent(
         settings = settings,
         showDonate = BuildConfig.SHOW_DONATE,
@@ -157,15 +172,19 @@ fun SettingsScreen(
         onOpenReliability = onOpenReliability,
         onOpenNotifications = { context.startActivity(ReminderHealth.notificationSettings(context)) },
         onOpenChannel = { context.startActivity(ReminderHealth.channelSettings(context, it)) },
-        onExport = { exportLauncher.launch("planner-${LocalDate.now()}.json") },
+        onExport = {
+            confirmIfDiaryLocked(exportTitle) { exportLauncher.launch("planner-${LocalDate.now()}.json") }
+        },
         onImport = {
-            importLauncher.launch(
-                arrayOf(
-                    "application/json",
-                    "application/octet-stream",
-                    "text/plain"
+            confirmIfDiaryLocked(importTitle) {
+                importLauncher.launch(
+                    arrayOf(
+                        "application/json",
+                        "application/octet-stream",
+                        "text/plain"
+                    )
                 )
-            )
+            }
         },
         onDonate = { uriHandler.openUri(DONATE_URL) },
         diaryLockAvailable = diaryLockAvailable,

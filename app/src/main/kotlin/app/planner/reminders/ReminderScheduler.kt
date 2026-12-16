@@ -3,7 +3,6 @@ package app.planner.reminders
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -58,10 +57,7 @@ class ReminderScheduler @Inject constructor(
     /** Снять будильник задачи [taskId], если он стоит. */
     fun cancel(taskId: Long) {
         // FLAG_NO_CREATE — «найди уже существующий, новый не создавай»: нет будильника — null, и снимать нечего
-        pendingIntent(taskId, ReminderReceiver.ACTION_REMIND, PendingIntent.FLAG_NO_CREATE)?.let {
-            alarms.cancel(it)
-            it.cancel()
-        }
+        cancelAlarm(pendingIntent(taskId, ReminderReceiver.ACTION_REMIND, PendingIntent.FLAG_NO_CREATE))
     }
 
     /**
@@ -76,10 +72,7 @@ class ReminderScheduler @Inject constructor(
 
     /** Снять будильник повторения [ruleId], если он стоит. */
     fun cancelRule(ruleId: Long) {
-        rulePendingIntent(ruleId, date = null, PendingIntent.FLAG_NO_CREATE)?.let {
-            alarms.cancel(it)
-            it.cancel()
-        }
+        cancelAlarm(rulePendingIntent(ruleId, date = null, PendingIntent.FLAG_NO_CREATE))
     }
 
     /**
@@ -93,10 +86,7 @@ class ReminderScheduler @Inject constructor(
 
     /** Снять будильник лекарства [medicationId], если он стоит. */
     fun cancelMedication(medicationId: Long) {
-        medicationPendingIntent(medicationId, date = null, time = null, PendingIntent.FLAG_NO_CREATE)?.let {
-            alarms.cancel(it)
-            it.cancel()
-        }
+        cancelAlarm(medicationPendingIntent(medicationId, date = null, time = null, PendingIntent.FLAG_NO_CREATE))
     }
 
     /**
@@ -104,15 +94,12 @@ class ReminderScheduler @Inject constructor(
      * сработал — ReminderSync поставит его на следующий вечер.
      */
     fun scheduleSummary(at: LocalDateTime) {
-        summaryPendingIntent(PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
+        dailyPendingIntent(ReminderReceiver.ACTION_EVENING_SUMMARY, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
     }
 
     /** Снять будильник сводки — её выключили в настройках. */
     fun cancelSummary() {
-        summaryPendingIntent(PendingIntent.FLAG_NO_CREATE)?.let {
-            alarms.cancel(it)
-            it.cancel()
-        }
+        cancelAlarm(dailyPendingIntent(ReminderReceiver.ACTION_EVENING_SUMMARY, PendingIntent.FLAG_NO_CREATE))
     }
 
     /**
@@ -120,32 +107,20 @@ class ReminderScheduler @Inject constructor(
      * приложение; номер 0 у них общий, но Android различает их по действию (ACTION_DIARY_REMINDER).
      */
     fun scheduleDiary(at: LocalDateTime) {
-        diaryPendingIntent(PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
+        dailyPendingIntent(ReminderReceiver.ACTION_DIARY_REMINDER, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
     }
 
     /** Снять будильник дневника — напоминание выключили в настройках. */
     fun cancelDiary() {
-        diaryPendingIntent(PendingIntent.FLAG_NO_CREATE)?.let {
-            alarms.cancel(it)
-            it.cancel()
-        }
+        cancelAlarm(dailyPendingIntent(ReminderReceiver.ACTION_DIARY_REMINDER, PendingIntent.FLAG_NO_CREATE))
     }
 
-    private fun diaryPendingIntent(flags: Int): PendingIntent? =
-        PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_DIARY_REMINDER),
-            flags or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-    private fun summaryPendingIntent(flags: Int): PendingIntent? =
-        PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_EVENING_SUMMARY),
-            flags or PendingIntent.FLAG_IMMUTABLE,
-        )
+    /**
+     * Будильник «раз в день» — вечерней сводки или дневника ([action]). Такой будильник один
+     * на всё приложение, поэтому номер у обоих 0, а различает их действие.
+     */
+    private fun dailyPendingIntent(action: String, flags: Int): PendingIntent? =
+        ReminderReceiver.pendingIntent(context, 0, action, flags)
 
     private fun medicationPendingIntent(
         medicationId: Long,
@@ -153,31 +128,19 @@ class ReminderScheduler @Inject constructor(
         time: LocalTime?,
         flags: Int,
     ): PendingIntent? =
-        PendingIntent.getBroadcast(
-            context,
-            medicationId.toInt(),
-            Intent(context, ReminderReceiver::class.java)
-                .setAction(ReminderReceiver.ACTION_REMIND_DOSE)
-                .putExtra(ReminderReceiver.EXTRA_MEDICATION_ID, medicationId)
-                .apply {
-                    date?.let { putExtra(ReminderReceiver.EXTRA_DATE, it.toEpochDay()) }
-                    // Время приёма — секундами от полуночи, как в базе
-                    time?.let { putExtra(ReminderReceiver.EXTRA_TIME, it.toSecondOfDay()) }
-                },
-            flags or PendingIntent.FLAG_IMMUTABLE,
-        )
+        ReminderReceiver.pendingIntent(context, medicationId, ReminderReceiver.ACTION_REMIND_DOSE, flags) {
+            putExtra(ReminderReceiver.EXTRA_MEDICATION_ID, medicationId)
+            date?.let { putExtra(ReminderReceiver.EXTRA_DATE, it.toEpochDay()) }
+            // Время приёма — секундами от полуночи, как в базе
+            time?.let { putExtra(ReminderReceiver.EXTRA_TIME, it.toSecondOfDay()) }
+        }
 
     private fun rulePendingIntent(ruleId: Long, date: LocalDate?, flags: Int): PendingIntent? =
-        PendingIntent.getBroadcast(
-            context,
-            ruleId.toInt(),
-            Intent(context, ReminderReceiver::class.java)
-                .setAction(ReminderReceiver.ACTION_REMIND_RULE)
-                .putExtra(ReminderReceiver.EXTRA_RULE_ID, ruleId)
-                // День — числом дней от 1970 года: в Intent удобно класть простые числа
-                .apply { date?.let { putExtra(ReminderReceiver.EXTRA_DATE, it.toEpochDay()) } },
-            flags or PendingIntent.FLAG_IMMUTABLE,
-        )
+        ReminderReceiver.pendingIntent(context, ruleId, ReminderReceiver.ACTION_REMIND_RULE, flags) {
+            putExtra(ReminderReceiver.EXTRA_RULE_ID, ruleId)
+            // День — числом дней от 1970 года: в Intent удобно класть простые числа
+            date?.let { putExtra(ReminderReceiver.EXTRA_DATE, it.toEpochDay()) }
+        }
 
     private fun setAlarm(at: LocalDateTime, intent: PendingIntent) {
         // AlarmManager считает в миллисекундах от 1970 года по всемирному времени, поэтому
@@ -196,15 +159,19 @@ class ReminderScheduler @Inject constructor(
     }
 
     private fun pendingIntent(taskId: Long, action: String, flags: Int): PendingIntent? =
-        PendingIntent.getBroadcast(
-            context,
-            taskId.toInt(),
-            Intent(context, ReminderReceiver::class.java)
-                .setAction(action)
-                .putExtra(ReminderReceiver.EXTRA_TASK_ID, taskId),
-            // IMMUTABLE — система не может подменить содержимое намерения (требование Android 12+)
-            flags or PendingIntent.FLAG_IMMUTABLE,
-        )
+        ReminderReceiver.pendingIntent(context, taskId, action, flags) {
+            putExtra(ReminderReceiver.EXTRA_TASK_ID, taskId)
+        }
+
+    /**
+     * Снять будильник по его «намерению» и само «намерение». [intent] null — будильника нет
+     * (его искали с FLAG_NO_CREATE), снимать нечего.
+     */
+    private fun cancelAlarm(intent: PendingIntent?) {
+        if (intent == null) return
+        alarms.cancel(intent)
+        intent.cancel()
+    }
 
     private companion object {
         /** «Номер задачи» пробного будильника: у настоящих задач номера с 1. */

@@ -579,6 +579,7 @@
     <string name="diary_lock_hint">With your fingerprint or phone screen lock</string>
     <string name="diary_lock_unavailable">First set a screen lock on your phone</string>
     <string name="diary_lock_confirm">Confirm it’s you</string>
+    <string name="diary_lock_backup">The backup includes your diary. Confirm it’s you</string>
     <string name="diary_locked">The diary is locked</string>
     <string name="diary_unlock">Open</string>
     <string name="diary_unlock_prompt">Open it with your fingerprint or phone screen lock</string>
