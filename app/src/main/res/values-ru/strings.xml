@@ -176,7 +176,7 @@
     <string name="dark_black">Чёрная</string>
     <string name="settings_system_colors">Системные цвета</string>
     <string name="settings_system_colors_hint">Под цвет обоев (Material You)</string>
-    <string name="settings_data">данные</string>
+    <string name="settings_data">данные и приватность</string>
     <string name="export_file">Экспорт в файл</string>
     <string name="import_file">Восстановить из файла</string>
     <string name="export_done">Копия сохранена</string>
@@ -597,4 +597,13 @@
     <string name="diary_reminder_offer">Напоминать о дневнике в %1$s? Только в те дни, когда ничего не записано. Время можно поменять в настройках.</string>
     <string name="diary_reminder_on">Напоминать</string>
     <string name="diary_reminder_no">Не надо</string>
+
+    <!-- Дневник: блокировка -->
+    <string name="diary_lock_title">Закрывать дневник</string>
+    <string name="diary_lock_hint">Отпечатком или паролем телефона</string>
+    <string name="diary_lock_unavailable">Сначала включите блокировку экрана в телефоне</string>
+    <string name="diary_lock_confirm">Подтвердите, что это вы</string>
+    <string name="diary_locked">Дневник закрыт</string>
+    <string name="diary_unlock">Открыть</string>
+    <string name="diary_unlock_prompt">Откройте отпечатком или паролем телефона</string>
 </resources>

@@ -61,6 +61,11 @@ data class PlannerSettings(
     val diaryReminderSound: Boolean = false,
     /** Уже предлагали включить напоминание на странице дня. Предлагаем один раз (см. DiaryReminder.offerVisible). */
     val diaryReminderOfferShown: Boolean = false,
+    /**
+     * Закрывать дневник отпечатком или паролем телефона (см. DiaryLockRules). По умолчанию нет.
+     * Закрыт только дневник: задачи, неделя и списки открываются как обычно.
+     */
+    val diaryLock: Boolean = false,
 ) {
     /** В какую часть дня попадает задача с точным временем. */
     fun partOfDayFor(time: LocalTime): PartOfDay = when {

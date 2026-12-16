@@ -177,7 +177,7 @@
     <string name="dark_black">Чорная</string>
     <string name="settings_system_colors">Сістэмныя колеры</string>
     <string name="settings_system_colors_hint">Пад колер шпалер (Material You)</string>
-    <string name="settings_data">даныя</string>
+    <string name="settings_data">даныя і прыватнасць</string>
     <string name="export_file">Экспарт у файл</string>
     <string name="import_file">Аднавіць з файла</string>
     <string name="export_done">Копія захавана</string>
@@ -598,4 +598,13 @@
     <string name="diary_reminder_offer">Нагадваць пра дзённік у %1$s? Толькі ў тыя дні, калі нічога не запісана. Час можна змяніць у наладах.</string>
     <string name="diary_reminder_on">Нагадваць</string>
     <string name="diary_reminder_no">Не трэба</string>
+
+    <!-- Дзённік: блакіроўка -->
+    <string name="diary_lock_title">Закрываць дзённік</string>
+    <string name="diary_lock_hint">Адбіткам пальца або паролем тэлефона</string>
+    <string name="diary_lock_unavailable">Спачатку ўключыце блакіроўку экрана ў тэлефоне</string>
+    <string name="diary_lock_confirm">Пацвердзіце, што гэта вы</string>
+    <string name="diary_locked">Дзённік закрыты</string>
+    <string name="diary_unlock">Адкрыць</string>
+    <string name="diary_unlock_prompt">Адкрыйце адбіткам пальца або паролем тэлефона</string>
 </resources>

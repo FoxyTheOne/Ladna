@@ -1,5 +1,7 @@
 package app.planner.navigation
 
+import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -46,6 +48,7 @@ import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.Reminder
 import app.planner.feature.diary.DiaryDayScreen
 import app.planner.feature.diary.DiaryFeedScreen
+import app.planner.feature.diary.DiaryLockGate
 import app.planner.feature.goals.GoalScreen
 import app.planner.feature.goals.GoalsScreen
 import app.planner.feature.habits.HabitsScreen
@@ -87,6 +90,7 @@ import java.time.LocalDate
  * Кнопка «Показать» (UiMessage.show) переходит прямо здесь: navController есть только у каркаса.
  * @param reminderQuestions вопросы «задачу перенесли — что с напоминанием?»; [onReminderAnswer] — ответ на них.
  * @param tabToOpen на какую вкладку перейти (приложение открыли из уведомления о дневнике); [onTabOpened] — перешли.
+ * @param diaryLockOn включена блокировка дневника — тогда, пока открыт дневник, он не виден в списке недавних приложений.
  */
 @Composable
 fun PlannerApp(
@@ -98,6 +102,7 @@ fun PlannerApp(
     onExactAlarmOfferClosed: () -> Unit,
     tabToOpen: Tab? = null,
     onTabOpened: () -> Unit = {},
+    diaryLockOn: Boolean = false,
 ) {
     // rememberNavController создаёт «пульт» навигации один раз и помнит его между перерисовками
     val navController = rememberNavController()
@@ -134,6 +139,19 @@ fun PlannerApp(
     // - настройки ("settings") и день ("day/{epochDay}") — ни в одной вкладке их нет → скрыта.
     // Новый экран вне вкладок (например, будущий «Обзор недели») тоже будет без панели — сам.
     val showBar = Tab.entries.any { tab -> destination.isInside(tab) }
+
+    // Блокировка дневника включена и открыт дневник — в списке недавних приложений («квадратик»)
+    // вместо картинки с записью будет пустая карточка. setRecentsScreenshotEnabled есть с Android 13;
+    // на старых телефонах так не умеем. Скриншоты при этом делать можно.
+    // Решаем здесь, в одном месте, по открытой вкладке: если бы каждый экран дневника включал
+    // и выключал это сам, при переходе «лента → день» старый экран выключал бы то, что включил новый
+    val activity = LocalActivity.current
+    val inDiary = destination.isInside(Tab.DIARY)
+    LaunchedEffect(activity, inDiary, diaryLockOn) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity?.setRecentsScreenshotEnabled(!(inDiary && diaryLockOn))
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -369,28 +387,35 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
             }
         }
         // Вкладка «Дневник» — тоже вложенный граф: сегодняшняя страница, лента и страница прошлого дня.
-        // Из ленты открывается любой день — тем же экраном страницы, только с датой в адресе
+        // Из ленты открывается любой день — тем же экраном страницы, только с датой в адресе.
+        // Каждый экран — внутри DiaryLockGate: если дневник закрыт отпечатком, вместо экрана «Дневник закрыт»
         navigation(route = Tab.DIARY.route, startDestination = Routes.DIARY_TODAY) {
             val openDiaryDay: (LocalDate) -> Unit = { date -> navController.navigate(Routes.diaryDay(date)) }
             composable(Routes.DIARY_TODAY) {
-                DiaryDayScreen(
-                    contentPadding = padding,
-                    onOpenFeed = { navController.navigate(Routes.DIARY_FEED) },
-                )
+                DiaryLockGate(contentPadding = padding) {
+                    DiaryDayScreen(
+                        contentPadding = padding,
+                        onOpenFeed = { navController.navigate(Routes.DIARY_FEED) },
+                    )
+                }
             }
             composable(Routes.DIARY_FEED) {
-                DiaryFeedScreen(
-                    onBack = navController::popBackStack,
-                    onOpenDay = openDiaryDay,
-                    contentPadding = padding,
-                )
+                DiaryLockGate(contentPadding = padding) {
+                    DiaryFeedScreen(
+                        onBack = navController::popBackStack,
+                        onOpenDay = openDiaryDay,
+                        contentPadding = padding,
+                    )
+                }
             }
             // Дату из адреса "diary/day/20720" DiaryDayViewModel достанет сама, через SavedStateHandle
             composable(
                 Routes.DIARY_DAY,
                 arguments = listOf(navArgument(Routes.ARG_EPOCH_DAY) { type = NavType.LongType }),
             ) {
-                DiaryDayScreen(contentPadding = padding, onBack = navController::popBackStack)
+                DiaryLockGate(contentPadding = padding) {
+                    DiaryDayScreen(contentPadding = padding, onBack = navController::popBackStack)
+                }
             }
         }
 

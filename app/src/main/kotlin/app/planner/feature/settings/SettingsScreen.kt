@@ -1,6 +1,7 @@
 package app.planner.feature.settings
 
 import android.content.Context
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.LocalCafe
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
@@ -48,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,6 +69,7 @@ import app.planner.core.domain.model.ThemeMode
 import app.planner.reminders.ChannelState
 import app.planner.reminders.ReminderHealth
 import app.planner.reminders.ReminderNotifications
+import app.planner.security.DiaryLock
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -74,7 +78,8 @@ private const val DONATE_URL = "https://boosty.to/foxynest/donate"
 
 /**
  * Экран настроек: планирование (что делать с несделанным), внешний вид (тема),
- * данные (экспорт и восстановление из файла) и — в сборке для RuStore — «Поддержать проект».
+ * данные и приватность (блокировка дневника, экспорт и восстановление из файла)
+ * и — в сборке для RuStore — «Поддержать проект».
  *
  * Сами настройки хранятся в DataStore (см. `DataStoreSettingsRepository`), экран лишь
  * показывает текущие значения и отправляет изменения в [SettingsViewModel].
@@ -102,11 +107,27 @@ fun SettingsScreen(
     var remindersOk by remember { mutableStateOf(ReminderHealth.allGood(context)) }
     var appNotificationsOn by remember { mutableStateOf(ReminderHealth.appNotificationsOn(context)) }
     var channels by remember { mutableStateOf(readChannels(context)) }
+    // И есть ли на телефоне блокировка экрана — без неё дневник закрыть нечем (её могли включить и вернуться)
+    var diaryLockAvailable by remember { mutableStateOf(DiaryLock.available(context)) }
     LifecycleResumeEffect(Unit) {
         remindersOk = ReminderHealth.allGood(context)
         appNotificationsOn = ReminderHealth.appNotificationsOn(context)
         channels = readChannels(context)
+        diaryLockAvailable = DiaryLock.available(context)
         onPauseOrDispose { }
+    }
+
+    // Окно «отпечаток или пароль» перед тем, как включить или выключить блокировку дневника
+    val activity = LocalActivity.current as? FragmentActivity
+    val lockTitle = stringResource(R.string.diary_lock_title)
+    val lockConfirm = stringResource(R.string.diary_lock_confirm)
+    val onDiaryLock: (Boolean) -> Unit = { on ->
+        if (diaryLockAvailable && activity != null) {
+            DiaryLock.authenticate(activity, lockTitle, lockConfirm) { viewModel.setDiaryLock(on) }
+        } else if (!on) {
+            // Блокировку экрана с телефона сняли — подтверждать нечем, просто выключаем (см. DiaryLockRow)
+            viewModel.setDiaryLock(false)
+        }
     }
 
     // Системные окна выбора файла (Storage Access Framework). Приложению не нужно разрешение
@@ -144,6 +165,9 @@ fun SettingsScreen(
             )
         },
         onDonate = { uriHandler.openUri(DONATE_URL) },
+        diaryLockAvailable = diaryLockAvailable,
+        onDiaryLock = onDiaryLock,
+        onOpenScreenLock = { context.startActivity(DiaryLock.screenLockSettings()) },
     )
 
     pendingRestore?.let { snapshot ->
@@ -184,6 +208,9 @@ fun SettingsScreen(
  * @param channels как каналы напоминаний настроены в Android. Звук выбирают переключателями
  *   (это настройки приложения), а в системные настройки канала ([onOpenChannel]) ведём, только если
  *   телефон выключил канал или сам сделал его тихим.
+ * @param diaryLockAvailable есть ли на телефоне блокировка экрана — без неё дневник закрыть нечем (DiaryLock.available).
+ * @param onDiaryLock включить или выключить блокировку дневника — экран сначала спросит отпечаток или пароль.
+ * @param onOpenScreenLock открыть настройки телефона, где включают блокировку экрана.
  * @param showDonate показывать ли «Поддержать проект». В приложении это BuildConfig.SHOW_DONATE:
  *   true в сборке для RuStore, false для Google Play — правила Play запрещают вести
  *   пользователя на сторонние способы оплаты, кроме пожертвований на благотворительность.
@@ -205,6 +232,9 @@ fun SettingsContent(
     onExport: () -> Unit,
     onImport: () -> Unit,
     onDonate: () -> Unit,
+    diaryLockAvailable: Boolean = true,
+    onDiaryLock: (on: Boolean) -> Unit = {},
+    onOpenScreenLock: () -> Unit = {},
 ) {
     val paper = PlannerTheme.paper
     Column(
@@ -400,6 +430,13 @@ fun SettingsContent(
                 stringResource(R.string.settings_data),
                 modifier = Modifier.padding(top = 8.dp)
             )
+            DiaryLockRow(
+                on = settings.diaryLock,
+                available = diaryLockAvailable,
+                onToggle = onDiaryLock,
+                onOpenScreenLock = onOpenScreenLock,
+            )
+            DashedRule()
             ActionRow(Icons.Outlined.FileUpload, stringResource(R.string.export_file), onExport)
             DashedRule()
             ActionRow(Icons.Outlined.FileDownload, stringResource(R.string.import_file), onImport)
@@ -532,6 +569,44 @@ private fun SoundRow(
     ) {
         // Выключенному каналу переключатель звука ни к чему — его сначала включают в Android
         if (state != ChannelState.OFF) Switch(checked = sound, onCheckedChange = onToggle)
+    }
+}
+
+/**
+ * «🔒 Закрывать дневник · Отпечатком или паролем телефона» с переключателем.
+ *
+ * Переключатель не меняет настройку сразу: [onToggle] сперва спросит отпечаток или пароль — и выключить
+ * блокировку, и включить её. Выключить — чтобы её не снял кто-то другой, взяв телефон;
+ * включить — чтобы сразу было видно, что отпечаток работает.
+ *
+ * Нет блокировки экрана на телефоне ([available] = false) и дневник не закрыт — переключателя нет,
+ * подпись «Сначала включите блокировку экрана в телефоне», тап ведёт в настройки телефона ([onOpenScreenLock]).
+ * Если же дневник уже был закрыт, а блокировку экрана потом сняли, — выключить можно без подтверждения
+ * (подтверждать нечем), иначе настройка «застряла» бы включённой.
+ */
+@Composable
+private fun DiaryLockRow(
+    on: Boolean,
+    available: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onOpenScreenLock: () -> Unit,
+) {
+    if (!available && !on) {
+        NotificationRow(
+            icon = Icons.Outlined.Lock,
+            title = stringResource(R.string.diary_lock_title),
+            subtitle = stringResource(R.string.diary_lock_unavailable),
+            onClick = onOpenScreenLock,
+        )
+        return
+    }
+    NotificationRow(
+        icon = Icons.Outlined.Lock,
+        title = stringResource(R.string.diary_lock_title),
+        subtitle = stringResource(R.string.diary_lock_hint),
+        onClick = { onToggle(!on) },
+    ) {
+        Switch(checked = on, onCheckedChange = onToggle)
     }
 }
 

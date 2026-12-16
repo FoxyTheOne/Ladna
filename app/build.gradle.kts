@@ -18,7 +18,11 @@ val appLocalesJavaArray = appLocales.joinToString(prefix = "{", postfix = "}") {
 
 android {
     namespace = "app.planner"
-    compileSdk = 36
+    // 36.1 — «младшее» обновление Android 16 (SDK 36): его требует androidx.biometric 1.4.0 (блокировка дневника).
+    // Библиотеки ядра и дизайна остаются на 36 — им новые функции не нужны
+    compileSdk {
+        version = release(36) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         // applicationId — «паспорт» приложения для Android и магазинов. После публикации его менять НЕЛЬЗЯ:
@@ -110,6 +114,8 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

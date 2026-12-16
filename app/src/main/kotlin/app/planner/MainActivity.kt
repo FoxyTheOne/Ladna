@@ -1,9 +1,12 @@
 package app.planner
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.os.SystemClock
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,13 +14,17 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.ThemeMode
 import app.planner.navigation.PlannerApp
 import app.planner.navigation.Tab
+import app.planner.security.DiaryLock
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * Единственная Activity приложения — «окно», в котором рисуется весь интерфейс на Compose.
@@ -25,9 +32,13 @@ import dagger.hilt.android.AndroidEntryPoint
  *
  * Сама Activity ничего не знает о хранилищах: настройки темы ей отдаёт [MainViewModel].
  * `@AndroidEntryPoint` разрешает Hilt создавать для неё ViewModel с зависимостями.
+ *
+ * FragmentActivity, а не просто ComponentActivity: системному окну «отпечаток или пароль»
+ * (BiometricPrompt, блокировка дневника) нужна именно она. Всё остальное работает так же —
+ * FragmentActivity «наследует» ComponentActivity и только добавляет к ней.
  */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     companion object {
         /**
@@ -45,6 +56,18 @@ class MainActivity : ComponentActivity() {
     // При повороте экрана вернётся тот же объект, а не новый.
     private val viewModel: MainViewModel by viewModels()
 
+    /** Открыт ли дневник (если включена его блокировка). Hilt кладёт сюда общий объект — @Inject. */
+    @Inject
+    lateinit var diaryLock: DiaryLock
+
+    /**
+     * «Экран погас» — телефон заблокировали или он уснул: дневник закрываем сразу, не дожидаясь минуты.
+     * Слушаем, только пока окно существует (registerReceiver в onCreate, unregisterReceiver в onDestroy).
+     */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = diaryLock.lock()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Заставку нужно включить до super.onCreate: она заменяет тему Theme.Planner.Starting на основную
         val splash = installSplashScreen()
@@ -54,6 +77,11 @@ class MainActivity : ComponentActivity() {
         // (savedInstanceState == null): после поворота экрана Activity создаётся заново с тем же Intent,
         // и без этой проверки дневник открывался бы снова при каждом повороте
         if (savedInstanceState == null) handleOpen(intent)
+
+        // Сигнал системы, а не другого приложения, поэтому RECEIVER_NOT_EXPORTED: чужим он не нужен
+        ContextCompat.registerReceiver(
+            this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
 
         // Держим заставку, пока настройки не прочитаны с диска — тогда первый кадр
         // сразу будет в выбранной теме, без мигания «графит → чернильная»
@@ -116,9 +144,34 @@ class MainActivity : ComponentActivity() {
                     onExactAlarmOfferClosed = viewModel::closeExactAlarmOffer,
                     tabToOpen = tabToOpen,
                     onTabOpened = viewModel::tabOpened,
+                    diaryLockOn = current.diaryLock,
                 )
             }
         }
+    }
+
+    /**
+     * Окно снова на экране — вернулись в приложение. Отсутствовали дольше минуты — дневник закрывается
+     * (DiaryLock.onReturn). Время — SystemClock.elapsedRealtime: «сколько прошло с включения телефона»,
+     * его нельзя перевести, как часы.
+     */
+    override fun onStart() {
+        super.onStart()
+        diaryLock.onReturn(SystemClock.elapsedRealtime())
+    }
+
+    /**
+     * Окно ушло с экрана — свернули приложение или открыли другое. Поворот экрана тоже «уводит» окно
+     * (оно создаётся заново), но это не уход из приложения: isChangingConfigurations отличает его.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) diaryLock.onLeave(SystemClock.elapsedRealtime())
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(screenOff)
+        super.onDestroy()
     }
 
     /**

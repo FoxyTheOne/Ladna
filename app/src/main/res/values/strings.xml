@@ -182,7 +182,7 @@
     <string name="dark_black">Black</string>
     <string name="settings_system_colors">System colors</string>
     <string name="settings_system_colors_hint">Match your wallpaper (Material You)</string>
-    <string name="settings_data">data</string>
+    <string name="settings_data">data and privacy</string>
     <string name="export_file">Export to file</string>
     <string name="import_file">Restore from file</string>
     <string name="export_done">Backup saved</string>
@@ -573,4 +573,13 @@
     <string name="diary_reminder_offer">Remind you about the diary at %1$s? Only on days when nothing is written. The time can be changed in Settings.</string>
     <string name="diary_reminder_on">Remind me</string>
     <string name="diary_reminder_no">No, thanks</string>
+
+    <!-- Diary: lock -->
+    <string name="diary_lock_title">Lock the diary</string>
+    <string name="diary_lock_hint">With your fingerprint or phone screen lock</string>
+    <string name="diary_lock_unavailable">First set a screen lock on your phone</string>
+    <string name="diary_lock_confirm">Confirm it’s you</string>
+    <string name="diary_locked">The diary is locked</string>
+    <string name="diary_unlock">Open</string>
+    <string name="diary_unlock_prompt">Open it with your fingerprint or phone screen lock</string>
 </resources>

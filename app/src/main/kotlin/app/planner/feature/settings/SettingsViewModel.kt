@@ -12,6 +12,7 @@ import app.planner.core.data.backup.BackupManager
 import app.planner.core.data.backup.BackupSnapshot
 import app.planner.core.domain.model.PlannerSettings
 import app.planner.core.domain.repository.ISettingsRepository
+import app.planner.security.DiaryLock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,7 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: ISettingsRepository,
     private val backup: BackupManager,
     private val messages: MessageBus,
+    private val diaryLock: DiaryLock,
 ) : ViewModel() {
 
     val settings: StateFlow<PlannerSettings> =
@@ -49,6 +51,16 @@ class SettingsViewModel @Inject constructor(
 
     fun update(transform: (PlannerSettings) -> PlannerSettings) = viewModelScope.launch {
         settingsRepository.update(transform)
+    }
+
+    /**
+     * Включить или выключить блокировку дневника — уже после того, как подтвердили отпечатком или паролем
+     * (это делает экран, см. SettingsScreen). Включили — дневник сейчас открыт: только что подтвердили,
+     * второй раз спрашивать незачем. Закроется он, как обычно, когда свернут приложение или погаснет экран.
+     */
+    fun setDiaryLock(on: Boolean) {
+        if (on) diaryLock.unlock()
+        update { it.copy(diaryLock = on) }
     }
 
     fun export(resolver: ContentResolver, uri: Uri) = viewModelScope.launch {
