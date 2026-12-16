@@ -440,6 +440,9 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 onBack = navController::popBackStack,
                 // Запись дневника — во вкладке «Дневник»; закрытый дневник там спросит отпечаток (DiaryLockGate)
                 onOpenDiaryDay = { date -> navController.navigate(Routes.diaryDay(date)) },
+                onOpenGoal = openGoal,
+                // Пока просто закрываем обзор; переход к планированию следующей недели — следующий шаг работы
+                onPlan = navController::popBackStack,
                 contentPadding = padding,
             )
         }

@@ -625,4 +625,14 @@
     <string name="review_good_days">Добрыя дні:</string>
     <string name="review_show_all">Паказаць усе</string>
     <string name="review_empty">На гэтым тыдні адзнак няма.</string>
+    <string name="review_step_summary">Крок 1 з 3 · вынікі</string>
+    <string name="review_step_cleanup">Крок 2 з 3 · далей — планаванне</string>
+    <string name="review_cleanup_intro">Нешта ўжо зроблена ці больш не патрэбна? Адзначце тут. Астатняе не чапайце — на наступным кроку раскладзём яго па днях.</string>
+    <string name="review_section_unfinished">незавершанае</string>
+    <string name="review_goes_to_plan">пойдзе ў план</string>
+    <string name="review_section_quiet_goals">мэты чакаюць кроку</string>
+    <string name="review_cleanup_done">Усё разабрана.</string>
+    <string name="review_next">Далей</string>
+    <string name="review_to_planning">Далей: планаванне</string>
+    <string name="review_skip">Прапусціць</string>
 </resources>

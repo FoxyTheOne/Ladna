@@ -160,26 +160,32 @@ class WeeklyReviewTest {
     private val since = at(today.minusDays(WeeklyReview.STALE_GOAL_DAYS), 0)
     private val oldGoal = Goal(id = 7, title = "Книга", createdAt = at(today.minusDays(60), 0))
 
+    // createdAt — когда шаг записали; по умолчанию «сейчас», а записанный недавно шаг сам по себе
+    // убирает цель из разбора. Поэтому шагам, которые проверяют другое, ставим старую дату явно
+    private val longAgo = at(today.minusDays(50), 0)
+
     private fun stale(goals: List<Goal> = listOf(oldGoal), steps: List<Task> = emptyList()) =
         WeeklyReview.staleGoals(goals, steps, today, since)
 
     @Test
     fun `давно без шагов — в разборе`() {
-        val oldStep = Task(id = 40, title = "Глава 1", goalId = 7, status = TaskStatus.DONE, doneAt = at(today.minusDays(40), 0))
-        val unplanned = Task(id = 41, title = "Глава 2", goalId = 7)
+        val oldStep = Task(id = 40, title = "Глава 1", goalId = 7, status = TaskStatus.DONE, doneAt = at(today.minusDays(40), 0), createdAt = longAgo)
+        val unplanned = Task(id = 41, title = "Глава 2", goalId = 7, createdAt = longAgo)
 
         assertEquals(listOf(oldGoal), stale(steps = listOf(oldStep, unplanned)))
     }
 
     @Test
-    fun `недавний шаг, шаг в планах, новая или достигнутая цель — не в разборе`() {
-        val recent = Task(id = 42, title = "Глава 3", goalId = 7, status = TaskStatus.DONE, doneAt = at(today.minusDays(5), 0))
-        val planned = Task(id = 43, title = "Глава 4", goalId = 7, date = today.plusDays(3))
+    fun `недавний шаг, шаг в планах, новый шаг, новая или достигнутая цель — не в разборе`() {
+        val recent = Task(id = 42, title = "Глава 3", goalId = 7, status = TaskStatus.DONE, doneAt = at(today.minusDays(5), 0), createdAt = longAgo)
+        val planned = Task(id = 43, title = "Глава 4", goalId = 7, date = today.plusDays(3), createdAt = longAgo)
+        val added = Task(id = 44, title = "Глава 5", goalId = 7, createdAt = at(today.minusDays(1), 0))
         val fresh = oldGoal.copy(createdAt = at(today.minusDays(5), 0))
         val achieved = oldGoal.copy(achievedOn = today.minusDays(30))
 
         assertTrue(stale(steps = listOf(recent)).isEmpty())
         assertTrue(stale(steps = listOf(planned)).isEmpty())
+        assertTrue(stale(steps = listOf(added)).isEmpty()) // записали шаг без дня — разложат на «Плане»
         assertTrue(stale(goals = listOf(fresh)).isEmpty())
         assertTrue(stale(goals = listOf(achieved)).isEmpty())
     }

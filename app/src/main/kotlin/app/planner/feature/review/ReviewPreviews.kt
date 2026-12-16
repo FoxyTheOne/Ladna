@@ -7,6 +7,7 @@ import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.DiaryEntry
 import app.planner.core.domain.model.Energy
 import app.planner.core.domain.model.Mood
+import app.planner.core.domain.model.Task
 import app.planner.core.domain.model.TaskStatus
 import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.recurrence.Recurrence
@@ -49,8 +50,8 @@ private fun ReviewPreview() {
             state = ReviewUiState(weekStart = weekStart, today = sunday, summary = summary),
             contentPadding = PaddingValues(),
             onBack = {},
-            onToggleHabit = {},
-            onOpenDiaryDay = {},
+            onStep = {},
+            onPlan = {},
         )
     }
 }
@@ -69,8 +70,35 @@ private fun ReviewEmptyPreview() {
             ),
             contentPadding = PaddingValues(),
             onBack = {},
-            onToggleHabit = {},
-            onOpenDiaryDay = {},
+            onStep = {},
+            onPlan = {},
+        )
+    }
+}
+
+/** Шаг «Разбор»: две незавершённые задачи (одна — шаг цели) и цель, которая ждёт шага. */
+@PlannerScreenPreviews
+@Composable
+private fun ReviewCleanupPreview() {
+    val weekStart = SampleData.today.minusDays(SampleData.today.dayOfWeek.value - 1L)
+    val overdue = listOf(
+        Task(id = 1, title = "Оплатить интернет", date = weekStart.plusDays(1)),
+        Task(id = 2, title = "Выбрать плитку", date = weekStart.plusDays(2), goalId = SampleData.repairGoal.id),
+    )
+    PlannerTheme {
+        ReviewContent(
+            state = ReviewUiState(
+                weekStart = weekStart,
+                today = weekStart.plusDays(6),
+                summary = WeekSummary(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
+                step = ReviewStep.CLEANUP,
+                overdue = overdue,
+                staleGoals = listOf(SampleData.spanishGoal),
+            ),
+            contentPadding = PaddingValues(),
+            onBack = {},
+            onStep = {},
+            onPlan = {},
         )
     }
 }

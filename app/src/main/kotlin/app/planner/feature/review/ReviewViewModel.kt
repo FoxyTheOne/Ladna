@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.planner.common.TaskCommands
 import app.planner.common.TodayClock
+import app.planner.core.domain.model.Goal
+import app.planner.core.domain.model.Task
 import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.repository.IDiaryRepository
 import app.planner.core.domain.repository.IGoalRepository
@@ -16,13 +18,24 @@ import app.planner.core.domain.review.WeeklyReview
 import app.planner.navigation.Routes
 import app.planner.security.DiaryLock
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.LocalDate
 import javax.inject.Inject
+
+/**
+ * Шаги обзора. Третий шаг — «План» — идёт уже на «Неделе», в режиме планирования, поэтому
+ * своего экрана у него нет: «Дальше: планирование» уводит туда (ReviewScreen, onPlan).
+ */
+enum class ReviewStep { SUMMARY, CLEANUP }
 
 /**
  * Состояние обзора недели.
@@ -32,13 +45,22 @@ import javax.inject.Inject
  * @param summary итоги (WeeklyReview.summary); null — ещё читаем базу.
  * @param diaryHidden дневник закрыт блокировкой — график настроения и хорошие дни не показываем:
  *   настроение — тоже часть дневника.
+ * @param step какой шаг на экране.
+ * @param overdue незавершённые задачи для разбора — те же, что в лотке планирования (Overdue.isOverdue).
+ * @param staleGoals цели, где давно не было шагов (WeeklyReview.staleGoals), без закрытых «Не сейчас».
  */
 data class ReviewUiState(
     val weekStart: LocalDate,
     val today: LocalDate,
     val summary: WeekSummary? = null,
     val diaryHidden: Boolean = false,
-)
+    val step: ReviewStep = ReviewStep.SUMMARY,
+    val overdue: List<Task> = emptyList(),
+    val staleGoals: List<Goal> = emptyList(),
+) {
+    /** Разбирать нечего — шаг «Разбор» пропускаем. */
+    val nothingToClean: Boolean get() = overdue.isEmpty() && staleGoals.isEmpty()
+}
 
 /**
  * ViewModel обзора недели. Какую неделю подводить, приходит в адресе экрана
@@ -48,11 +70,14 @@ data class ReviewUiState(
  * за неделю, сделанное за неделю, цели, их шаги и дневник. Изменилось любое — итоги пересчитываются
  * (например, отметили забытую привычку прямо здесь — кружок сразу закрашен).
  * combine умеет соединять до пяти потоков с разными типами, поэтому сперва соединяем цели с шагами
- * и правила с отметками, а потом — всё вместе.
+ * и правила с отметками, потом — всё для итогов, и уже к ним добавляем разбор.
+ *
+ * Шаг (итоги или разбор) тоже хранится в [SavedStateHandle]: после поворота экрана или когда Android
+ * выгрузил приложение из памяти, человек вернётся на тот же шаг, а не на начало.
  */
 @HiltViewModel
 class ReviewViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     tasks: ITaskRepository,
     recurrence: IRecurrenceRepository,
     goals: IGoalRepository,
@@ -77,23 +102,61 @@ class ReviewViewModel @Inject constructor(
     // Дневник закрыт — так же, как решает DiaryLockGate: блокировка включена, а отпечатком не открывали
     private val diaryHidden = combine(settings.settings, diaryLock.unlocked) { s, unlocked -> s.diaryLock && !unlocked }
 
-    val state: StateFlow<ReviewUiState> = combine(
+    // Незавершённое на сегодня. flatMapLatest: наступил новый день — переподписываемся с новой датой
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val overdue = todayClock.todayFlow.flatMapLatest { tasks.observeOverdue(it) }
+
+    // Цели, которые в этот раз попросили «Не сейчас». Только на этот обзор — в следующий раз спросим снова
+    private val goalsNotNow = MutableStateFlow(emptySet<Long>())
+
+    private val step = savedStateHandle.getStateFlow(KEY_STEP, ReviewStep.SUMMARY)
+
+    private val summaryState = combine(
         habitsSource,
         tasks.observeDoneBetween(WeeklyReview.doneFrom(weekStart, zone), WeeklyReview.doneUntil(weekStart, zone)),
         goalsSource,
         diary.observeEntries(),
         diaryHidden,
     ) { (rules, marks), done, (allGoals, steps), entries, hidden ->
+        val today = todayClock.today()
+        val since = todayClock.clock.instant().minus(Duration.ofDays(WeeklyReview.STALE_GOAL_DAYS))
         initial.copy(
-            today = todayClock.today(),
+            today = today,
             summary = WeeklyReview.summary(weekStart, rules, marks, done, allGoals, steps, entries, zone),
             diaryHidden = hidden,
+            staleGoals = WeeklyReview.staleGoals(allGoals, steps, today, since),
         )
+    }
+
+    val state: StateFlow<ReviewUiState> = combine(summaryState, overdue, goalsNotNow, step) { s, overdue, notNow, step ->
+        s.copy(step = step, overdue = overdue, staleGoals = s.staleGoals.filter { it.id !in notNow })
     }
         // WhileSubscribed(5000) — держать подписку ещё 5 секунд после ухода с экрана:
         // при повороте экрана она не рвётся и база не перечитывается
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 
+    /** Перейти к шагу (вперёд по «Дальше», назад — стрелкой или жестом «назад»). */
+    fun showStep(step: ReviewStep) {
+        savedStateHandle[KEY_STEP] = step
+    }
+
     /** Отметить привычку или снять отметку — как на экране «Привычки». */
     fun toggleHabit(habit: HabitDay) = viewModelScope.launch { commands.toggleHabit(habit) }
+
+    /** «Сделано»: как «Готово» в «Незавершённом» — задача переносится на сегодня уже сделанной. */
+    fun complete(task: Task) = viewModelScope.launch { commands.completeOverdue(task) }
+
+    /** «В список» (шаг цели — «В цель»): у задачи больше нет дня. Внизу — «Отменить». */
+    fun returnToList(task: Task) = viewModelScope.launch { commands.returnToList(task) }
+
+    /** «Удалить» — с «Отменить» внизу, как везде. */
+    fun delete(task: Task) = viewModelScope.launch { commands.delete(task) }
+
+    /** «Не сейчас» у цели без шагов: до конца этого обзора больше не спрашиваем. */
+    fun goalNotNow(goal: Goal) = goalsNotNow.update { it + goal.id }
+
+    private companion object {
+        /** Ключ шага в SavedStateHandle. */
+        const val KEY_STEP = "review_step"
+    }
 }

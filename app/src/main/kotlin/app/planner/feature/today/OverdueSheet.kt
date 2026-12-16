@@ -2,8 +2,6 @@ package app.planner.feature.today
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -25,11 +23,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.planner.R
-import app.planner.common.DateTexts
-import app.planner.core.designsystem.component.DashedRule
+import app.planner.common.OverdueTaskRow
 import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
-import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.Slot
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.overdue.OverdueGroup
@@ -101,18 +97,22 @@ fun OverdueSheetBody(
                 if (groupTasks.isNotEmpty()) {
                     item(key = "g_$group") { SectionLabel(stringResource(group.labelRes())) }
                     items(groupTasks, key = { it.id }) { task ->
-                        OverdueItem(
-                            task = task,
-                            onToday = { onSchedule(task, Slot(today, task.partOfDay)) },
-                            onTomorrow = {
-                                onSchedule(
-                                    task,
-                                    Slot(today.plusDays(1), task.partOfDay)
-                                )
-                            },
-                            onBack = { onReturnToList(task) },
-                            onDone = { onDone(task) },
-                        )
+                        OverdueTaskRow(task) {
+                            PaperChip(stringResource(R.string.day_today), selected = false, onClick = {
+                                onSchedule(task, Slot(today, task.partOfDay))
+                            })
+                            PaperChip(stringResource(R.string.day_tomorrow), selected = false, onClick = {
+                                onSchedule(task, Slot(today.plusDays(1), task.partOfDay))
+                            })
+                            // Шаг цели возвращается не в список, а в свою цель — так и пишем, чтобы его не искали в списках
+                            PaperChip(
+                                stringResource(if (task.isGoalStep) R.string.action_to_goal else R.string.action_to_list),
+                                selected = false,
+                                onClick = { onReturnToList(task) },
+                            )
+                            // Уже сделала — отметить прямо отсюда (перенесётся на сегодня как сделанное)
+                            PaperChip(stringResource(R.string.action_done), selected = false, onClick = { onDone(task) })
+                        }
                     }
                 }
             }
@@ -142,50 +142,6 @@ fun OverdueSheetBody(
         TextButton(onClick = onNotNow, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text(stringResource(R.string.action_not_now))
         }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun OverdueItem(
-    task: Task,
-    onToday: () -> Unit,
-    onTomorrow: () -> Unit,
-    onBack: () -> Unit,
-    onDone: () -> Unit,
-) {
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                task.title,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                DateTexts.shortDay(task.date!!),
-                color = PlannerTheme.paper.inkMuted,
-                style = MaterialTheme.typography.labelMedium
-            )
-        }
-        // FlowRow — ряд, который сам переносит кнопки на вторую строку, если в одну не влезают
-        // (четыре кнопки на узком телефоне или крупном шрифте)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
-        ) {
-            PaperChip(stringResource(R.string.day_today), selected = false, onClick = onToday)
-            PaperChip(stringResource(R.string.day_tomorrow), selected = false, onClick = onTomorrow)
-            // Шаг цели возвращается не в список, а в свою цель — так и пишем, чтобы его не искали в списках
-            PaperChip(
-                stringResource(if (task.isGoalStep) R.string.action_to_goal else R.string.action_to_list),
-                selected = false,
-                onClick = onBack,
-            )
-            // Уже сделала — отметить прямо отсюда (перенесётся на сегодня как сделанное)
-            PaperChip(stringResource(R.string.action_done), selected = false, onClick = onDone)
-        }
-        DashedRule()
     }
 }
 

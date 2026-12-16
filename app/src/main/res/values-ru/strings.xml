@@ -624,4 +624,14 @@
     <string name="review_good_days">Хорошие дни:</string>
     <string name="review_show_all">Показать все</string>
     <string name="review_empty">На этой неделе отметок нет.</string>
+    <string name="review_step_summary">Шаг 1 из 3 · итоги</string>
+    <string name="review_step_cleanup">Шаг 2 из 3 · дальше — планирование</string>
+    <string name="review_cleanup_intro">Что-то уже сделано или больше не нужно? Отметьте здесь. Остальное не трогайте — на следующем шаге разложим его по дням.</string>
+    <string name="review_section_unfinished">незавершённое</string>
+    <string name="review_goes_to_plan">пойдёт в план</string>
+    <string name="review_section_quiet_goals">цели ждут шага</string>
+    <string name="review_cleanup_done">Всё разобрано.</string>
+    <string name="review_next">Дальше</string>
+    <string name="review_to_planning">Дальше: планирование</string>
+    <string name="review_skip">Пропустить</string>
 </resources>

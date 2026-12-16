@@ -1,7 +1,9 @@
 package app.planner.feature.review
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -25,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,8 +44,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
 import app.planner.common.DateTexts
 import app.planner.common.HabitRecentDays
+import app.planner.common.OverdueTaskRow
+import app.planner.core.designsystem.component.DashedRule
+import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
 import app.planner.core.designsystem.theme.PlannerTheme
+import app.planner.core.domain.model.Goal
+import app.planner.core.domain.model.Task
 import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.review.WeekSummary
 import app.planner.feature.diary.DiaryChart
@@ -50,26 +59,59 @@ import app.planner.feature.diary.labelRes
 import java.time.LocalDate
 
 /**
- * Еженедельный обзор. Пока готов первый шаг — «Итоги»; «Разбор» и «План» добавятся следующими.
+ * Еженедельный обзор: шаг 1 «Итоги», шаг 2 «Разбор». Шаг 3 «План» — уже на «Неделе» ([onPlan]).
  *
  * @param onOpenDiaryDay открыть запись дневника за день (ссылки «Хорошие дни» и точки на графике).
+ * @param onOpenGoal открыть цель — «Добавить шаг» у цели, которая ждёт шага.
+ * @param onPlan перейти к планированию следующей недели.
  */
 @Composable
 fun ReviewScreen(
     onBack: () -> Unit,
     onOpenDiaryDay: (LocalDate) -> Unit,
+    onOpenGoal: (Long) -> Unit,
+    onPlan: () -> Unit,
     contentPadding: PaddingValues,
     viewModel: ReviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // На «Разборе» жест «назад» возвращает к итогам, а не закрывает обзор. enabled — перехватываем
+    // «назад» только на втором шаге; на первом он работает как обычно
+    BackHandler(enabled = state.step == ReviewStep.CLEANUP) { viewModel.showStep(ReviewStep.SUMMARY) }
     ReviewContent(
         state = state,
         contentPadding = contentPadding,
         onBack = onBack,
-        onToggleHabit = viewModel::toggleHabit,
-        onOpenDiaryDay = onOpenDiaryDay,
+        onStep = viewModel::showStep,
+        onPlan = onPlan,
+        summaryActions = SummaryActions(onToggleHabit = viewModel::toggleHabit, onOpenDiaryDay = onOpenDiaryDay),
+        cleanupActions = CleanupActions(
+            onComplete = viewModel::complete,
+            onReturnToList = viewModel::returnToList,
+            onDelete = viewModel::delete,
+            onOpenGoal = onOpenGoal,
+            onGoalNotNow = viewModel::goalNotNow,
+        ),
     )
 }
+
+/**
+ * Что можно сделать на шаге «Итоги». Собрано в класс, чтобы не передавать по экрану много
+ * отдельных лямбд (функций-параметров): одна строка вместо пяти в каждом вызове.
+ */
+class SummaryActions(
+    val onToggleHabit: (HabitDay) -> Unit = {},
+    val onOpenDiaryDay: (LocalDate) -> Unit = {},
+)
+
+/** Что можно сделать на шаге «Разбор»: с задачами — «Сделано», «В список», «Удалить»; с целями — шаг или «Не сейчас». */
+class CleanupActions(
+    val onComplete: (Task) -> Unit = {},
+    val onReturnToList: (Task) -> Unit = {},
+    val onDelete: (Task) -> Unit = {},
+    val onOpenGoal: (Long) -> Unit = {},
+    val onGoalNotNow: (Goal) -> Unit = {},
+)
 
 /**
  * Рисующая часть обзора: только разметка, без ViewModel, — её можно показать в превью (ReviewPreviews.kt).
@@ -82,8 +124,10 @@ fun ReviewContent(
     state: ReviewUiState,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
-    onToggleHabit: (HabitDay) -> Unit,
-    onOpenDiaryDay: (LocalDate) -> Unit,
+    onStep: (ReviewStep) -> Unit,
+    onPlan: () -> Unit,
+    summaryActions: SummaryActions = SummaryActions(),
+    cleanupActions: CleanupActions = CleanupActions(),
 ) {
     val paper = PlannerTheme.paper
     Column(
@@ -93,7 +137,8 @@ fun ReviewContent(
             .consumeWindowInsets(contentPadding),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp, end = 20.dp)) {
-            IconButton(onClick = onBack) {
+            // Стрелка — как жест «назад»: с разбора к итогам, с итогов — закрыть обзор
+            IconButton(onClick = { if (state.step == ReviewStep.CLEANUP) onStep(ReviewStep.SUMMARY) else onBack() }) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.cd_back))
             }
             Column {
@@ -102,27 +147,132 @@ fun ReviewContent(
             }
         }
 
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
-        ) {
-            val summary = state.summary
-            if (summary != null) {
-                if (summary.isEmpty) {
-                    Text(
-                        stringResource(R.string.review_empty),
-                        color = paper.inkMuted,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
+        val summary = state.summary ?: return@Column // ещё читаем базу
+        // key — у каждого шага своя прокрутка: перешли на разбор — он открывается с начала,
+        // а не с того места, докуда прокрутили итоги
+        key(state.step) {
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            ) {
+                when (state.step) {
+                    ReviewStep.SUMMARY -> {
+                        StepLine(stringResource(R.string.review_step_summary))
+                        if (summary.isEmpty) {
+                            Text(
+                                stringResource(R.string.review_empty),
+                                color = paper.inkMuted,
+                                modifier = Modifier.padding(top = 16.dp),
+                            )
+                        }
+                        SummarySections(summary, state, summaryActions)
+                        // Разбирать нечего — шаг «Разбор» пропускаем сразу, о чём и говорит кнопка
+                        NextButton(
+                            text = stringResource(if (state.nothingToClean) R.string.review_to_planning else R.string.review_next),
+                            onClick = { if (state.nothingToClean) onPlan() else onStep(ReviewStep.CLEANUP) },
+                        )
+                    }
+
+                    ReviewStep.CLEANUP -> {
+                        CleanupSections(state, onPlan, cleanupActions)
+                        NextButton(stringResource(R.string.review_to_planning), onPlan)
+                    }
                 }
-                SummarySections(summary, state, onToggleHabit, onOpenDiaryDay)
-                Button(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .padding(top = 24.dp),
-                ) { Text(stringResource(R.string.action_done)) }
+            }
+        }
+    }
+}
+
+/** Где мы: «Шаг 2 из 3 · дальше — планирование». Тихой строкой, чтобы обзор не казался длинным. */
+@Composable
+private fun StepLine(text: String) {
+    Text(
+        text,
+        color = PlannerTheme.paper.inkMuted,
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+/** Кнопка следующего шага — внизу справа, со стрелкой. */
+@Composable
+private fun ColumnScope.NextButton(text: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .align(Alignment.End)
+            .padding(top = 24.dp),
+    ) {
+        Text(text)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.padding(start = 4.dp).size(18.dp))
+    }
+}
+
+/**
+ * Шаг «Разбор». Вверху — где мы и пояснение: разобрать можно не всё, нетронутое разложим
+ * по дням на следующем шаге (без этого легко подумать, что «Сделано / В список / Удалить» —
+ * единственные варианты). «Пропустить» — сразу к планированию.
+ *
+ * Разобранная задача исчезает из списка сама: она больше не незавершённая. Поэтому все, что видны, —
+ * нетронутые, у каждой подпись «пойдёт в план».
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.CleanupSections(state: ReviewUiState, onPlan: () -> Unit, actions: CleanupActions) {
+    val paper = PlannerTheme.paper
+    StepLine(stringResource(R.string.review_step_cleanup))
+    if (state.nothingToClean) {
+        // Всё разобрали прямо здесь — остаётся спокойная строка и кнопка «Дальше»
+        Text(stringResource(R.string.review_cleanup_done), color = paper.inkMuted, modifier = Modifier.padding(top = 16.dp))
+        return
+    }
+    Text(
+        stringResource(R.string.review_cleanup_intro),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+    TextButton(onClick = onPlan, modifier = Modifier.align(Alignment.End)) {
+        Text(stringResource(R.string.review_skip))
+    }
+
+    if (state.overdue.isNotEmpty()) {
+        SectionLabel(stringResource(R.string.review_section_unfinished))
+        val goesToPlan = stringResource(R.string.review_goes_to_plan)
+        state.overdue.forEach { task ->
+            // key(task.id) — Compose узнаёт строку по задаче: убрали одну — остальные не перерисовываются
+            // заново и не путают, какая кнопка чья
+            key(task.id) {
+                OverdueTaskRow(task, note = goesToPlan) {
+                    PaperChip(stringResource(R.string.action_done), selected = false, onClick = { actions.onComplete(task) })
+                    // Шаг цели возвращается не в список, а в свою цель — так и пишем
+                    PaperChip(
+                        stringResource(if (task.isGoalStep) R.string.action_to_goal else R.string.action_to_list),
+                        selected = false,
+                        onClick = { actions.onReturnToList(task) },
+                    )
+                    PaperChip(stringResource(R.string.action_delete), selected = false, onClick = { actions.onDelete(task) })
+                }
+            }
+        }
+    }
+
+    if (state.staleGoals.isNotEmpty()) {
+        SectionLabel(stringResource(R.string.review_section_quiet_goals))
+        state.staleGoals.forEach { goal ->
+            key(goal.id) {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Text(goal.title, style = MaterialTheme.typography.bodyLarge)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    ) {
+                        PaperChip(stringResource(R.string.step_add), selected = false, onClick = { actions.onOpenGoal(goal.id) })
+                        PaperChip(stringResource(R.string.action_not_now), selected = false, onClick = { actions.onGoalNotNow(goal) })
+                    }
+                    DashedRule()
+                }
             }
         }
     }
@@ -130,12 +280,7 @@ fun ReviewContent(
 
 /** Разделы итогов: сделано, привычки, цели, настроение — только непустые. */
 @Composable
-private fun SummarySections(
-    summary: WeekSummary,
-    state: ReviewUiState,
-    onToggleHabit: (HabitDay) -> Unit,
-    onOpenDiaryDay: (LocalDate) -> Unit,
-) {
+private fun SummarySections(summary: WeekSummary, state: ReviewUiState, actions: SummaryActions) {
     if (summary.tasks.isNotEmpty()) {
         SectionLabel(stringResource(R.string.review_section_done))
         DoneList(summary.tasks)
@@ -148,7 +293,7 @@ private fun SummarySections(
             // Дни после сегодняшнего (обзор открыли посреди недели) отметить нельзя — рисуем их точкой,
             // как дни, когда привычки не было
             val days = week.days.map { if (it.date > state.today) it.copy(habit = null) else it }
-            HabitRecentDays(days, state.today, onToggleHabit, Modifier.padding(top = 6.dp))
+            HabitRecentDays(days, state.today, actions.onToggleHabit, Modifier.padding(top = 6.dp))
         }
     }
 
@@ -164,7 +309,7 @@ private fun SummarySections(
     // Дневник закрыт блокировкой — не показываем и этого: настроение тоже личное
     if (!state.diaryHidden && summary.diary.any { it.mood != null || it.energy != null }) {
         SectionLabel(stringResource(R.string.review_section_mood))
-        WeekMood(summary, state.weekStart, onOpenDiaryDay)
+        WeekMood(summary, state.weekStart, actions.onOpenDiaryDay)
     }
 }
 

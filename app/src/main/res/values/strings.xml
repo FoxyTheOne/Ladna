@@ -600,4 +600,14 @@
     <string name="review_good_days">Good days:</string>
     <string name="review_show_all">Show all</string>
     <string name="review_empty">Nothing was marked this week.</string>
+    <string name="review_step_summary">Step 1 of 3 · the week</string>
+    <string name="review_step_cleanup">Step 2 of 3 · next: planning</string>
+    <string name="review_cleanup_intro">Already done something, or don’t need it anymore? Mark it here. Leave the rest — on the next step you’ll spread it over the days.</string>
+    <string name="review_section_unfinished">unfinished</string>
+    <string name="review_goes_to_plan">goes to the plan</string>
+    <string name="review_section_quiet_goals">goals waiting for a step</string>
+    <string name="review_cleanup_done">All sorted.</string>
+    <string name="review_next">Next</string>
+    <string name="review_to_planning">Next: planning</string>
+    <string name="review_skip">Skip</string>
 </resources>
