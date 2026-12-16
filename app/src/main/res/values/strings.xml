@@ -38,7 +38,7 @@
     <string name="action_to_list">Back to list</string>
 
     <!-- Сегодня -->
-    <string name="today_progress">%1$d of %2$d</string>
+    <string name="today_progress">%1$d\u00A0of\u00A0%2$d</string>
     <string name="today_empty">A free day. Add something, or take a look at your lists.</string>
     <plurals name="tomorrow_preview">
         <item quantity="one">Tomorrow: %d task</item>
@@ -303,7 +303,7 @@
     <string name="goal_deadline_add">Add a deadline</string>
     <string name="goal_deadline_until">Until %1$s</string>
     <string name="cd_clear_deadline">Remove deadline</string>
-    <string name="goal_progress">%1$d of %2$d</string>
+    <string name="goal_progress">%1$d\u00A0of\u00A0%2$d</string>
     <string name="goal_no_steps">Add the first step</string>
     <string name="goal_all_steps_done">All steps are done</string>
     <string name="deadline_ahead">until %1$s · %2$s</string>

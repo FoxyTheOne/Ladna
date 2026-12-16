@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -58,6 +60,7 @@ import app.planner.BuildConfig
 import app.planner.R
 import app.planner.common.DateTexts
 import app.planner.common.PlannerTimePickerDialog
+import app.planner.common.fitsOnOneLine
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
@@ -413,7 +416,11 @@ fun SettingsContent(
                     .clickable { onUpdate { it.copy(systemColors = !it.systemColors) } }
                     .padding(vertical = 12.dp),
             ) {
-                Column(Modifier.weight(1f)) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
+                ) {
                     Text(stringResource(R.string.settings_system_colors))
                     Text(
                         stringResource(R.string.settings_system_colors_hint),
@@ -501,9 +508,9 @@ private fun DailyNotificationRows(
         title = stringResource(title),
         subtitle = stringResource(hint),
         onClick = { onSwitch(!on) },
-    ) {
-        Switch(checked = on, onCheckedChange = onSwitch)
-    }
+        checked = on,
+        onCheckedChange = onSwitch,
+    )
     if (on) {
         NotificationRow(
             icon = Icons.Outlined.Schedule,
@@ -566,10 +573,10 @@ private fun SoundRow(
         title = stringResource(title),
         subtitle = stringResource(label),
         onClick = if (state == ChannelState.OFF || mutedByPhone) onOpenSystem else ({ onToggle(!sound) }),
-    ) {
         // Выключенному каналу переключатель звука ни к чему — его сначала включают в Android
-        if (state != ChannelState.OFF) Switch(checked = sound, onCheckedChange = onToggle)
-    }
+        checked = sound.takeIf { state != ChannelState.OFF },
+        onCheckedChange = onToggle,
+    )
 }
 
 /**
@@ -605,14 +612,20 @@ private fun DiaryLockRow(
         title = stringResource(R.string.diary_lock_title),
         subtitle = stringResource(R.string.diary_lock_hint),
         onClick = { onToggle(!on) },
-    ) {
-        Switch(checked = on, onCheckedChange = onToggle)
-    }
+        checked = on,
+        onCheckedChange = onToggle,
+    )
 }
 
 /**
- * Строка раздела «уведомления»: значок, название, подпись мельче и, по желанию,
- * что-то справа ([trailing] — например, переключатель).
+ * Строка раздела «уведомления»: значок, название, подпись мельче и, если передать [checked], —
+ * переключатель ([onCheckedChange]). null — переключателя нет.
+ *
+ * Обычно переключатель справа. Но с крупным шрифтом на узком экране длинное слово («Напоминания»)
+ * не влезало рядом с ним и рвалось посередине («Напоминан / ия»). Поэтому сперва меряем: помещается ли
+ * каждое слово названия и подписи в ширину рядом с переключателем (fitsOnOneLine). Нет — текст
+ * на всю ширину, а переключатель строкой ниже, под ним. На обычном размере всё как прежде.
+ * BoxWithConstraints даёт ширину строки (maxWidth).
  */
 @Composable
 private fun NotificationRow(
@@ -620,29 +633,37 @@ private fun NotificationRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    trailing: @Composable () -> Unit = {},
+    checked: Boolean? = null,
+    onCheckedChange: (Boolean) -> Unit = {},
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-    ) {
-        Icon(icon, null, tint = PlannerTheme.paper.inkMuted)
-        Column(
-            Modifier
-                .padding(start = 16.dp)
-                .weight(1f)
+    val subtitleStyle = MaterialTheme.typography.bodySmall
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Ширина текста рядом с переключателем: строка минус значок (24dp), отступ после него (16dp),
+        // промежуток до переключателя (12dp) и сам переключатель (52dp — размер Switch в Material 3)
+        val switchBeside = checked == null ||
+            (fitsOnOneLine(title.split(' '), maxWidth - 104.dp, LocalTextStyle.current) &&
+                fitsOnOneLine(subtitle.split(' '), maxWidth - 104.dp, subtitleStyle))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 12.dp),
         ) {
-            Text(title)
-            Text(
-                subtitle,
-                color = PlannerTheme.paper.inkMuted,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Icon(icon, null, tint = PlannerTheme.paper.inkMuted)
+            Column(
+                Modifier
+                    .padding(start = 16.dp, end = if (checked != null && switchBeside) 12.dp else 0.dp)
+                    .weight(1f)
+            ) {
+                Text(title)
+                Text(subtitle, color = PlannerTheme.paper.inkMuted, style = subtitleStyle)
+                if (checked != null && !switchBeside) {
+                    Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+            if (checked != null && switchBeside) Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
-        trailing()
     }
 }
 

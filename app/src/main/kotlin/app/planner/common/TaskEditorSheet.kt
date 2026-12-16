@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -909,18 +910,22 @@ fun dayText(date: LocalDate, today: LocalDate): String = when (date) {
  * Строка над одним днём повторения: «↻ Это один день повторения · [Всё повторение]».
  * Сразу видно, что правка — только этого дня, а кнопка открывает всё повторение: там поменять
  * все дни, поставить на паузу или удалить. Одна и та же в редакторе дня и в шторке «Запланировать».
+ *
+ * FlowRow, а не Row: с крупным шрифтом на узком экране кнопка занимала почти всю ширину, и текст
+ * сжимался в столбик по одной букве. Теперь не влезают рядом — кнопка переносится на строку ниже.
+ * weight(1f) у текста — пока влезают, текст занимает всё свободное место, и кнопка прижата вправо.
  */
 @Composable
 fun OccurrenceHeader(onOpenRepeat: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.Repeat, null, tint = PlannerTheme.paper.inkMuted)
-        Text(
-            stringResource(R.string.occurrence_one_day),
-            color = PlannerTheme.paper.inkMuted,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp),
-        )
+    FlowRow(itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            Icon(Icons.Outlined.Repeat, null, tint = PlannerTheme.paper.inkMuted)
+            Text(
+                stringResource(R.string.occurrence_one_day),
+                color = PlannerTheme.paper.inkMuted,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
         TextButton(onClick = onOpenRepeat) { Text(stringResource(R.string.occurrence_whole_repeat)) }
     }
 }

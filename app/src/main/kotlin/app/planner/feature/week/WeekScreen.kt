@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -52,9 +53,11 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.DragAndDropTransferData
 import androidx.compose.ui.draganddrop.mimeTypes
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +71,7 @@ import app.planner.common.EditorTargetSaver
 import app.planner.common.SlotSaver
 import app.planner.common.TaskEditorSheet
 import app.planner.common.TaskSaver
+import app.planner.common.fitsOnOneLine
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.designsystem.theme.SerifFamily
 import app.planner.core.domain.model.Slot
@@ -259,20 +263,10 @@ private fun WeekHeader(
     // Понедельник (или воскресенье — зависит от языка) текущей недели
     val thisWeekStart = DateTexts.startOfWeek(today)
     val backToThisWeek = stringResource(R.string.week_back_to_this)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 8.dp, top = 12.dp),
-    ) {
-        Text(
-            DateTexts.weekRange(weekStart),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier
-                .weight(1f)
-                // onClickLabel — что TalkBack скажет о нажатии: «Дважды нажмите, чтобы вернуться к этой неделе»
-                .clickable(onClickLabel = backToThisWeek, onClick = onThisWeek),
-        )
+    val range = DateTexts.weekRange(weekStart)
+    val titleStyle = MaterialTheme.typography.titleLarge
+    // Кнопки справа: «Планировать» (в режиме планирования — «Готово») и стрелки
+    val buttons: @Composable () -> Unit = {
         if (planning) {
             TextButton(onClick = onTogglePlanning) { Text(stringResource(R.string.action_done)) }
         } else {
@@ -291,6 +285,49 @@ private fun WeekHeader(
                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 stringResource(R.string.cd_next_week)
             )
+        }
+    }
+    // Сколько места занимают кнопки: по 48dp у значков, у «Готово» — ширина слова и поля TextButton 12dp
+    // с каждой стороны. rememberTextMeasurer — «линейка» для текста (см. FittingText.kt)
+    val measurer = rememberTextMeasurer()
+    val doneWidth = with(LocalDensity.current) {
+        measurer.measure(stringResource(R.string.action_done), MaterialTheme.typography.labelLarge).size.width.toDp()
+    }
+    val buttonsWidth = 96.dp + if (planning) doneWidth + 24.dp else 48.dp
+    // Даты — рядом с кнопками, если каждое слово («19», «December») помещается там в строку. С крупным
+    // шрифтом на узком экране «December» иначе разрывался бы на «Decemb / er» — тогда даты на всю ширину,
+    // а кнопки строкой ниже, справа. BoxWithConstraints даёт ширину шапки (maxWidth)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val besideButtons = fitsOnOneLine(range.split(' '), maxWidth - 28.dp - buttonsWidth, titleStyle)
+        val title = @Composable { modifier: Modifier ->
+            Text(
+                range,
+                style = titleStyle,
+                modifier = modifier
+                    // onClickLabel — что TalkBack скажет о нажатии: «Дважды нажмите, чтобы вернуться к этой неделе»
+                    .clickable(onClickLabel = backToThisWeek, onClick = onThisWeek),
+            )
+        }
+        if (besideButtons) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 8.dp, top = 12.dp),
+            ) {
+                title(Modifier.weight(1f))
+                buttons()
+            }
+        } else {
+            Column(Modifier.padding(top = 12.dp)) {
+                title(Modifier.padding(horizontal = 20.dp))
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp),
+                ) { buttons() }
+            }
         }
     }
     if (weekStart != thisWeekStart) {

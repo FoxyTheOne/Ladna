@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.planner.R
 import app.planner.core.designsystem.theme.PlannerTheme
@@ -133,44 +135,58 @@ fun HabitRecentDays(
     val paper = PlannerTheme.paper
     val accent = MaterialTheme.colorScheme.primary
     val outline = MaterialTheme.colorScheme.outline
-    Row(modifier.fillMaxWidth()) {
-        days.forEach { day ->
-            val habit = day.habit
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .weight(1f)
-                    // toggleable — «переключатель»: сам знает, отмечен ли он, и сообщает TalkBack роль «флажок».
-                    // У дня без привычки его нет: такой кружок не нажимается и TalkBack его пропускает
-                    .then(
-                        if (habit != null) {
-                            Modifier
-                                .toggleable(
-                                    value = day.isDone,
-                                    role = Role.Checkbox,
-                                    onValueChange = { onToggle(habit) },
-                                )
-                                .semantics { contentDescription = DateTexts.weekdayDayMonth(day.date) }
-                        } else {
-                            Modifier.clearAndSetSemantics {}
-                        },
-                    )
-                    .padding(vertical = 4.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(28.dp)) {
-                    when {
-                        day.isDone -> Box(Modifier.fillMaxSize().background(accent, CircleShape))
-                        habit != null -> Box(Modifier.fillMaxSize().border(1.5.dp, outline, CircleShape))
-                        else -> Box(Modifier.size(4.dp).background(outline, CircleShape))
+    // Подписи дней — в одну строку и одного размера. С крупным шрифтом на узком экране «Thu» иначе
+    // разрывался бы на «Th / u». Не влезают в ширину своего кружка — все чуть мельче (fittingStyle),
+    // но не мельче обычного размера; не влезает и он — многоточие. BoxWithConstraints даёт ширину ряда,
+    // а на один день приходится седьмая часть
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val labelStyle = fittingStyle(
+            words = days.map { DateTexts.weekdayShort(it.date.dayOfWeek) },
+            width = maxWidth / days.size.coerceAtLeast(1) - 2.dp,
+            base = MaterialTheme.typography.labelSmall,
+        )
+        Row(Modifier.fillMaxWidth()) {
+            days.forEach { day ->
+                val habit = day.habit
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .weight(1f)
+                        // toggleable — «переключатель»: сам знает, отмечен ли он, и сообщает TalkBack роль «флажок».
+                        // У дня без привычки его нет: такой кружок не нажимается и TalkBack его пропускает
+                        .then(
+                            if (habit != null) {
+                                Modifier
+                                    .toggleable(
+                                        value = day.isDone,
+                                        role = Role.Checkbox,
+                                        onValueChange = { onToggle(habit) },
+                                    )
+                                    .semantics { contentDescription = DateTexts.weekdayDayMonth(day.date) }
+                            } else {
+                                Modifier.clearAndSetSemantics {}
+                            },
+                        )
+                        .padding(vertical = 4.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(28.dp)) {
+                        when {
+                            day.isDone -> Box(Modifier.fillMaxSize().background(accent, CircleShape))
+                            habit != null -> Box(Modifier.fillMaxSize().border(1.5.dp, outline, CircleShape))
+                            else -> Box(Modifier.size(4.dp).background(outline, CircleShape))
+                        }
                     }
+                    Text(
+                        DateTexts.weekdayShort(day.date.dayOfWeek),
+                        color = if (day.date == today) paper.ink else paper.inkMuted,
+                        fontWeight = if (day.date == today) FontWeight.Medium else null,
+                        style = labelStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
-                Text(
-                    DateTexts.weekdayShort(day.date.dayOfWeek),
-                    color = if (day.date == today) paper.ink else paper.inkMuted,
-                    fontWeight = if (day.date == today) FontWeight.Medium else null,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
             }
         }
     }
