@@ -589,4 +589,15 @@
     <string name="diary_done_summary">Done: %1$s</string>
     <string name="diary_done_and_tasks">Done: %1$s · and other tasks</string>
     <string name="cd_diary_done_open">Show what was done</string>
+
+    <!-- Обзор недели -->
+    <string name="review_title">Weekly review</string>
+    <string name="review_open">Review the week</string>
+    <string name="review_section_done">done</string>
+    <string name="review_section_habits">habits</string>
+    <string name="review_section_goals">goals</string>
+    <string name="review_section_mood">mood</string>
+    <string name="review_good_days">Good days:</string>
+    <string name="review_show_all">Show all</string>
+    <string name="review_empty">Nothing was marked this week.</string>
 </resources>

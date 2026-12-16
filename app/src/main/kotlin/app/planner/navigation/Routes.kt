@@ -120,6 +120,14 @@ object Routes {
 
     /** Готовый адрес страницы дневника за день [date], например "diary/day/20720". */
     fun diaryDay(date: LocalDate): String = "diary/day/${date.toEpochDay()}"
+
+    // --- Обзор недели ---
+
+    /** Шаблон адреса обзора недели; неделя — её первым днём, тем же числом, что у дня ([ARG_EPOCH_DAY]). */
+    const val REVIEW = "review/{$ARG_EPOCH_DAY}"
+
+    /** Готовый адрес обзора недели, начинающейся в [weekStart], например "review/20800". */
+    fun review(weekStart: LocalDate): String = "review/${weekStart.toEpochDay()}"
 }
 
 //1. На «Неделе» нажали на день → navController.navigate(Routes.day(date)) → получается адрес "day/20720".

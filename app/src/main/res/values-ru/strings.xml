@@ -613,4 +613,15 @@
     <string name="diary_done_summary">Сделано: %1$s</string>
     <string name="diary_done_and_tasks">Сделано: %1$s · и ещё дела</string>
     <string name="cd_diary_done_open">Показать, что сделано</string>
+
+    <!-- Обзор недели -->
+    <string name="review_title">Обзор недели</string>
+    <string name="review_open">Подвести неделю</string>
+    <string name="review_section_done">сделано</string>
+    <string name="review_section_habits">привычки</string>
+    <string name="review_section_goals">цели</string>
+    <string name="review_section_mood">настроение</string>
+    <string name="review_good_days">Хорошие дни:</string>
+    <string name="review_show_all">Показать все</string>
+    <string name="review_empty">На этой неделе отметок нет.</string>
 </resources>

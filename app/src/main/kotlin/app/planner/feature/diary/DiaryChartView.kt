@@ -4,8 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.planner.R
 import app.planner.common.DateTexts
+import app.planner.common.fittingStyle
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.Energy
 import app.planner.core.domain.model.Mood
@@ -110,8 +113,10 @@ fun DiaryChartView(
         } else {
             stringResource(R.string.diary_chart_summary, monthName, counts.joinToString(", "))
         }
-        MonthChart(
+        MoodChart(
             days = days,
+            // Числа 1, 8, 15, 22, 29 — по неделям, не каждое: на 30 дней не хватит места
+            label = { date -> date.dayOfMonth.takeIf { it % 7 == 1 }?.toString() },
             onOpenDay = onOpenDay,
             modifier = Modifier
                 .fillMaxWidth()
@@ -142,77 +147,99 @@ fun DiaryChartView(
 }
 
 /**
- * Сам рисунок. Ширина делится поровну на дни месяца: у дня свой «столбец» шириной [step],
- * его середина — x(день). По высоте сверху вниз: полоса настроения, полоса сил, строка чисел.
+ * Сам рисунок — для месяца в ленте дневника и для недели в обзоре (ReviewScreen).
+ * Ширина делится поровну на дни [days]: у дня свой «столбец» шириной [step], его середина — x(номер дня в ряду).
+ * По высоте сверху вниз: полоса настроения, полоса сил, строка подписей.
+ *
+ * @param label подпись под днём («8» у месяца, «Чт» у недели); null — без подписи.
+ * Нажатие на день с отметками — [onOpenDay].
  */
 @Composable
-private fun MonthChart(days: List<ChartDay>, onOpenDay: (LocalDate) -> Unit, modifier: Modifier) {
+fun MoodChart(
+    days: List<ChartDay>,
+    label: (LocalDate) -> String?,
+    onOpenDay: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val paper = PlannerTheme.paper
     val outline = MaterialTheme.colorScheme.outline
     val background = MaterialTheme.colorScheme.background
     // moodColor — @Composable (берёт цвет из темы), а внутри Canvas темы нет: готовим цвета заранее
     val colors = Mood.entries.associateWith { moodColor(it) }
     val measurer = rememberTextMeasurer()
-    val numberStyle = MaterialTheme.typography.labelSmall.copy(color = paper.inkMuted)
     val runs = remember(days) { DiaryChart.runs(days) }
+    // Номер дня в ряду по дате — для линий: у отрезка есть только дни, а x считается по номеру
+    val indexOf = remember(days) { days.withIndex().associate { (i, day) -> day.date to i } }
+    val labels = days.mapNotNull { label(it.date) }
 
-    Canvas(
-        modifier.pointerInput(days) {
-            // Нажатие: в столбец какого дня попали — его запись и открываем (если там есть отметки)
-            detectTapGestures { tap ->
-                val index = (tap.x / (size.width.toFloat() / days.size)).toInt().coerceIn(days.indices)
-                days[index].takeIf { it.marked }?.let { onOpenDay(it.date) }
+    // BoxWithConstraints даёт ширину графика (maxWidth). Подписи стоят на равных расстояниях, и на
+    // каждую приходится maxWidth / их число: у месяца пять чисел — места с запасом, у недели семь дней —
+    // с крупным шрифтом на узком экране «Mon» и «Tue» слиплись бы. Тогда все подписи чуть мельче
+    // (fittingStyle), но не мельче обычного размера — как подписи под кружками привычек
+    BoxWithConstraints(modifier) {
+        val numberStyle = fittingStyle(
+            words = labels,
+            width = maxWidth / labels.size.coerceAtLeast(1) - 2.dp,
+            base = MaterialTheme.typography.labelSmall,
+        ).copy(color = paper.inkMuted)
+
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(days) {
+                // Нажатие: в столбец какого дня попали — его запись и открываем (если там есть отметки)
+                detectTapGestures { tap ->
+                    val index = (tap.x / (size.width.toFloat() / days.size)).toInt().coerceIn(days.indices)
+                    days[index].takeIf { it.marked }?.let { onOpenDay(it.date) }
+                }
+            },
+        ) {
+            val step = size.width / days.size
+            fun x(index: Int) = step * (index + 0.5f)
+
+            // Строка подписей внизу — её высота по размеру шрифта (с крупным шрифтом она выше)
+            val numberHeight = measurer.measure("30", numberStyle).size.height.toFloat()
+            val energyHeight = ENERGY_HEIGHT.toPx()
+            val gap = 8.dp.toPx()
+            val moodBottom = size.height - numberHeight - energyHeight - gap * 2
+            val radius = minOf(step * 0.4f, 5.dp.toPx())
+
+            // Высота точки: уровень 1 («тяжело») — внизу полосы, 5 («отлично») — вверху
+            fun y(mood: Mood) = radius + (moodBottom - radius * 2) * (Mood.entries.size - mood.level) / (Mood.entries.size - 1)
+
+            // Бледные направляющие на каждом уровне — чтобы было видно, где «ровно», а где «хорошо»
+            Mood.entries.forEach { mood ->
+                drawLine(outline.copy(alpha = 0.25f), Offset(0f, y(mood)), Offset(size.width, y(mood)), strokeWidth = 1f)
             }
-        },
-    ) {
-        val step = size.width / days.size
-        fun x(index: Int) = step * (index + 0.5f)
 
-        // Строка чисел внизу — её высота по размеру шрифта (с крупным шрифтом она выше)
-        val numberHeight = measurer.measure("30", numberStyle).size.height.toFloat()
-        val energyHeight = ENERGY_HEIGHT.toPx()
-        val gap = 8.dp.toPx()
-        val moodBottom = size.height - numberHeight - energyHeight - gap * 2
-        val radius = minOf(step * 0.4f, 5.dp.toPx())
-
-        // Высота точки: уровень 1 («тяжело») — внизу полосы, 5 («отлично») — вверху
-        fun y(mood: Mood) = radius + (moodBottom - radius * 2) * (Mood.entries.size - mood.level) / (Mood.entries.size - 1)
-
-        // Бледные направляющие на каждом уровне — чтобы было видно, где «ровно», а где «хорошо»
-        Mood.entries.forEach { mood ->
-            drawLine(outline.copy(alpha = 0.25f), Offset(0f, y(mood)), Offset(size.width, y(mood)), strokeWidth = 1f)
-        }
-
-        // Линии между соседними отмеченными днями
-        runs.filter { it.size > 1 }.forEach { run ->
-            val path = Path()
-            run.forEachIndexed { i, day ->
-                // Индекс дня в месяце — его число минус один (days идут с 1-го числа по порядку)
-                val point = Offset(x(day.date.dayOfMonth - 1), y(day.mood!!))
-                if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+            // Линии между соседними отмеченными днями
+            runs.filter { it.size > 1 }.forEach { run ->
+                val path = Path()
+                run.forEachIndexed { i, day ->
+                    val point = Offset(x(indexOf.getValue(day.date)), y(day.mood!!))
+                    if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+                }
+                drawPath(path, outline, style = Stroke(width = 1.5.dp.toPx()))
             }
-            drawPath(path, outline, style = Stroke(width = 1.5.dp.toPx()))
-        }
 
-        days.forEachIndexed { index, day ->
-            // Точка настроения: цвет как у кружка, тонкая рамка — бледное «тяжело» не теряется на бумаге
-            day.mood?.let { mood ->
-                val center = Offset(x(index), y(mood))
-                // Цвета настроения полупрозрачные (как у кружков) — сперва закрашиваем место цветом фона,
-                // иначе сквозь точку просвечивала бы линия
-                drawCircle(background, radius, center)
-                drawCircle(colors.getValue(mood), radius, center)
-                drawCircle(outline, radius, center, style = Stroke(width = 1.dp.toPx()))
+            days.forEachIndexed { index, day ->
+                // Точка настроения: цвет как у кружка, тонкая рамка — бледное «тяжело» не теряется на бумаге
+                day.mood?.let { mood ->
+                    val center = Offset(x(index), y(mood))
+                    // Цвета настроения полупрозрачные (как у кружков) — сперва закрашиваем место цветом фона,
+                    // иначе сквозь точку просвечивала бы линия
+                    drawCircle(background, radius, center)
+                    drawCircle(colors.getValue(mood), radius, center)
+                    drawCircle(outline, radius, center, style = Stroke(width = 1.dp.toPx()))
+                }
+                // Столбик сил: треть, две трети или вся высота полосы
+                day.energy?.let { energy -> drawEnergy(energy, x(index), step, moodBottom + gap, energyHeight, paper.inkFaint) }
             }
-            // Столбик сил: треть, две трети или вся высота полосы
-            day.energy?.let { energy -> drawEnergy(energy, x(index), step, moodBottom + gap, energyHeight, paper.inkFaint) }
-        }
 
-        // Числа: 1, 8, 15, 22, 29 — по неделям, не каждое (на 30 дней не хватит места)
-        days.forEachIndexed { index, day ->
-            if (day.date.dayOfMonth % 7 == 1) {
-                val label = measurer.measure(day.date.dayOfMonth.toString(), numberStyle)
-                drawText(label, topLeft = Offset(x(index) - label.size.width / 2f, size.height - numberHeight))
+            // Подписи под днями
+            days.forEachIndexed { index, day ->
+                label(day.date)?.let { text ->
+                    val measured = measurer.measure(text, numberStyle)
+                    drawText(measured, topLeft = Offset(x(index) - measured.size.width / 2f, size.height - numberHeight))
+                }
             }
         }
     }

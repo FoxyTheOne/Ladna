@@ -54,6 +54,7 @@ import app.planner.feature.goals.GoalsScreen
 import app.planner.feature.habits.HabitsScreen
 import app.planner.feature.lists.ListDetailScreen
 import app.planner.feature.lists.ListsOverviewScreen
+import app.planner.feature.review.ReviewScreen
 import app.planner.feature.settings.ReliabilityScreen
 import app.planner.feature.settings.SettingsScreen
 import app.planner.feature.today.TodayScreen
@@ -327,6 +328,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 onOpenDay = { date -> navController.navigate(Routes.day(date)) },
                 onOpenGoal = openGoal,
                 contentPadding = padding,
+                onOpenReview = { weekStart -> navController.navigate(Routes.review(weekStart)) },
                 tabReselected = reselected,
                 onTabReselectHandled = { entry.savedStateHandle[Routes.TAB_RESELECTED] = false },
             )
@@ -428,6 +430,18 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
         }
         composable(Routes.HABITS) {
             HabitsScreen(onBack = navController::popBackStack, contentPadding = padding)
+        }
+        // Неделю из адреса "review/20800" ReviewViewModel достанет сама, через SavedStateHandle
+        composable(
+            Routes.REVIEW,
+            arguments = listOf(navArgument(Routes.ARG_EPOCH_DAY) { type = NavType.LongType }),
+        ) {
+            ReviewScreen(
+                onBack = navController::popBackStack,
+                // Запись дневника — во вкладке «Дневник»; закрытый дневник там спросит отпечаток (DiaryLockGate)
+                onOpenDiaryDay = { date -> navController.navigate(Routes.diaryDay(date)) },
+                contentPadding = padding,
+            )
         }
         composable(Routes.REMINDER_RELIABILITY) {
             ReliabilityScreen(onBack = navController::popBackStack, contentPadding = padding)

@@ -21,10 +21,13 @@ data class ChartDay(val date: LocalDate, val mood: Mood? = null, val energy: Ene
 object DiaryChart {
 
     /** Все дни месяца [month] по порядку, с отметками из [entries] (дни без записи — пустые). */
-    fun month(entries: List<DiaryEntry>, month: YearMonth): List<ChartDay> {
+    fun month(entries: List<DiaryEntry>, month: YearMonth): List<ChartDay> =
+        days(entries, (1..month.lengthOfMonth()).map { month.atDay(it) })
+
+    /** Дни [dates] по порядку (месяц, неделя обзора), с отметками из [entries]; дни без записи — пустые. */
+    fun days(entries: List<DiaryEntry>, dates: List<LocalDate>): List<ChartDay> {
         val byDate = entries.associateBy { it.date }
-        return (1..month.lengthOfMonth()).map { day ->
-            val date = month.atDay(day)
+        return dates.map { date ->
             val entry = byDate[date]
             ChartDay(date, entry?.mood, entry?.energy)
         }

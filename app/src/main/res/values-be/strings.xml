@@ -614,4 +614,15 @@
     <string name="diary_done_summary">Зроблена: %1$s</string>
     <string name="diary_done_and_tasks">Зроблена: %1$s · і яшчэ справы</string>
     <string name="cd_diary_done_open">Паказаць, што зроблена</string>
+
+    <!-- Агляд тыдня -->
+    <string name="review_title">Агляд тыдня</string>
+    <string name="review_open">Падвесці тыдзень</string>
+    <string name="review_section_done">зроблена</string>
+    <string name="review_section_habits">звычкі</string>
+    <string name="review_section_goals">мэты</string>
+    <string name="review_section_mood">настрой</string>
+    <string name="review_good_days">Добрыя дні:</string>
+    <string name="review_show_all">Паказаць усе</string>
+    <string name="review_empty">На гэтым тыдні адзнак няма.</string>
 </resources>

@@ -89,6 +89,7 @@ import java.time.LocalDate
  *   (или нажать на задачу, а потом на день — для тех, кому неудобно тянуть).
  * - Улистали на другую неделю — под шапкой кнопка «К этой неделе». Вернуться можно и
  *   нажатием на даты в шапке, и повторным нажатием на вкладку «Неделя».
+ * - После последнего дня текущей и прошлой недели — «Подвести неделю ›» ([onOpenReview] с первым днём недели).
  *
  * @param tabReselected вкладку «Неделя» нажали ещё раз, когда она уже открыта (см. Routes.TAB_RESELECTED);
  * [onTabReselectHandled] — «нажатие обработано», сбросить флаг.
@@ -98,6 +99,7 @@ fun WeekScreen(
     onOpenDay: (LocalDate) -> Unit,
     onOpenGoal: (Long) -> Unit,
     contentPadding: PaddingValues,
+    onOpenReview: (weekStart: LocalDate) -> Unit = {},
     tabReselected: Boolean = false,
     onTabReselectHandled: () -> Unit = {},
     viewModel: WeekViewModel = hiltViewModel(),
@@ -140,6 +142,7 @@ fun WeekScreen(
             selectedFromTray = null
         },
         onSelectFromTray = { selectedFromTray = if (selectedFromTray?.id == it.id) null else it },
+        onOpenReview = onOpenReview,
     )
 
     pickSlot?.let { slot ->
@@ -197,6 +200,7 @@ fun WeekContent(
     onEdit: (Task) -> Unit,
     onDrop: (taskId: Long, day: LocalDate) -> Unit,
     onSelectFromTray: (Task) -> Unit,
+    onOpenReview: (weekStart: LocalDate) -> Unit = {},
 ) {
     Column(
         Modifier
@@ -233,6 +237,17 @@ fun WeekContent(
                     // Выбрали задачу в лотке — тап по дню ставит её туда
                     onTapInPlanning = selectedFromTray?.let { task -> { onDrop(task.id, day) } },
                 )
+            }
+            // «Подвести неделю ›» — после последнего дня, где неделя «заканчивается». Только у текущей и
+            // прошлой недели (подводят показанную, планируют следующую за ней) и не в режиме планирования
+            val thisWeekStart = DateTexts.startOfWeek(state.today)
+            if (!planning && (state.weekStart == thisWeekStart || state.weekStart == thisWeekStart.minusWeeks(1))) {
+                item(key = "review") {
+                    TextButton(onClick = { onOpenReview(state.weekStart) }) {
+                        Text(stringResource(R.string.review_open))
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+                    }
+                }
             }
         }
         if (planning) {
