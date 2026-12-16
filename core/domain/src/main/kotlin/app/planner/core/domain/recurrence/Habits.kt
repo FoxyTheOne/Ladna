@@ -66,10 +66,16 @@ data class HabitDay(val occurrence: Occurrence, val task: Task?) {
          * ([RecentDay.habit] не null). Дни до начала, на паузе и не её дни недели — без отметки.
          *
          * @param instances задачи дней повторений (отметки) хотя бы за эти дни.
+         * @param count сколько дней; обзор недели берёт 7 дней, заканчивая последним днём недели (WeeklyReview).
          */
-        fun lastDays(rule: RecurrenceRule, today: LocalDate, instances: List<Task>): List<RecentDay> =
+        fun lastDays(
+            rule: RecurrenceRule,
+            today: LocalDate,
+            instances: List<Task>,
+            count: Int = RECENT_DAYS,
+        ): List<RecentDay> =
             // downTo — счёт назад: 6, 5, … 0 дней до сегодня, то есть от старого дня к новому
-            (RECENT_DAYS - 1 downTo 0).map { back ->
+            (count - 1 downTo 0).map { back ->
                 val date = today.minusDays(back.toLong())
                 RecentDay(date, on(listOf(rule), date, instances).firstOrNull())
             }
