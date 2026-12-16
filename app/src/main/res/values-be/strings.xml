@@ -544,7 +544,7 @@
     <string name="diary_energy_high">шмат</string>
     <string name="diary_emotions">Што адчувалася</string>
     <string name="cd_diary_emotions_open">Паказаць усе словы</string>
-    <string name="cd_diary_emotions_close">Згарнуць</string>
+    <string name="cd_diary_collapse">Згарнуць</string>
     <string name="diary_emotion_calm">спакой</string>
     <string name="diary_emotion_joy">радасць</string>
     <string name="diary_emotion_gratitude">удзячнасць</string>
@@ -607,4 +607,10 @@
     <string name="diary_locked">Дзённік закрыты</string>
     <string name="diary_unlock">Адкрыць</string>
     <string name="diary_unlock_prompt">Адкрыйце адбіткам пальца або паролем тэлефона</string>
+
+    <!-- Дзённік: зроблена за дзень -->
+    <string name="diary_done_title">Зроблена</string>
+    <string name="diary_done_summary">Зроблена: %1$s</string>
+    <string name="diary_done_and_tasks">Зроблена: %1$s · і яшчэ справы</string>
+    <string name="cd_diary_done_open">Паказаць, што зроблена</string>
 </resources>

@@ -6,18 +6,23 @@ import androidx.lifecycle.viewModelScope
 import app.planner.common.TodayClock
 import app.planner.core.domain.diary.AnsweredQuestion
 import app.planner.core.domain.diary.DiaryDay
+import app.planner.core.domain.diary.DiaryDone
 import app.planner.core.domain.diary.DiaryQuestions
 import app.planner.core.domain.diary.DiaryReminder
+import app.planner.core.domain.diary.DoneOfDay
 import app.planner.core.domain.model.Emotion
 import app.planner.core.domain.model.Energy
 import app.planner.core.domain.model.Mood
 import app.planner.core.domain.repository.IDiaryRepository
+import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
+import app.planner.core.domain.repository.ITaskRepository
 import app.planner.navigation.Routes
 import app.planner.reminders.ReminderNotifications
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +30,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -79,6 +87,8 @@ class DiaryDayViewModel @Inject constructor(
     private val todayClock: TodayClock,
     private val settingsRepository: ISettingsRepository,
     private val notifications: ReminderNotifications,
+    private val tasks: ITaskRepository,
+    private val recurrence: IRecurrenceRepository,
 ) : ViewModel() {
 
     private val bank = DiaryBank.questions
@@ -98,6 +108,25 @@ class DiaryDayViewModel @Inject constructor(
         },
     )
     val state: StateFlow<DiaryDayUiState> = _state.asStateFlow()
+
+    /**
+     * «Сделано» внизу страницы: привычки и дела этого дня (правило — DiaryDone). Пусто — строки нет.
+     *
+     * День страницы может смениться (утром, ночной кнопкой), поэтому сначала следим за днём
+     * (map + distinctUntilChanged — только когда он правда сменился), а flatMapLatest на каждый новый день
+     * подписывается на его задачи заново, бросая подписку на прежний. combine собирает три потока
+     * из базы: отметили дело на «Сегодня» — строка в дневнике обновится сама.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val done: StateFlow<DoneOfDay> =
+        _state.map { it.draft.date }.distinctUntilChanged().flatMapLatest { date ->
+            val zone = todayClock.clock.zone
+            combine(
+                recurrence.observeRules(),
+                tasks.observeOccurrenceTasks(date, date),
+                tasks.observeDoneBetween(DiaryDone.start(date, zone), DiaryDone.end(date, zone)),
+            ) { rules, marks, doneTasks -> DiaryDone.of(date, rules, marks, doneTasks) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DoneOfDay(emptyList(), emptyList()))
 
     /**
      * Показать ли внизу страницы «Напоминать о дневнике в 21:00?» — правило в DiaryReminder.offerVisible

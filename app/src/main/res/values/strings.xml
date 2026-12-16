@@ -521,7 +521,7 @@
     <string name="diary_energy_high">plenty</string>
     <string name="diary_emotions">Feelings</string>
     <string name="cd_diary_emotions_open">Show all words</string>
-    <string name="cd_diary_emotions_close">Collapse</string>
+    <string name="cd_diary_collapse">Collapse</string>
     <string name="diary_emotion_calm">calm</string>
     <string name="diary_emotion_joy">joy</string>
     <string name="diary_emotion_gratitude">gratitude</string>
@@ -582,4 +582,10 @@
     <string name="diary_locked">The diary is locked</string>
     <string name="diary_unlock">Open</string>
     <string name="diary_unlock_prompt">Open it with your fingerprint or phone screen lock</string>
+
+    <!-- Diary: done today -->
+    <string name="diary_done_title">Done</string>
+    <string name="diary_done_summary">Done: %1$s</string>
+    <string name="diary_done_and_tasks">Done: %1$s · and other tasks</string>
+    <string name="cd_diary_done_open">Show what was done</string>
 </resources>

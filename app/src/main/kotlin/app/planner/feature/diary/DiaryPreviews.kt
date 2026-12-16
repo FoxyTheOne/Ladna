@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import app.planner.core.designsystem.preview.PlannerScreenPreviews
 import app.planner.core.designsystem.theme.PlannerTheme
+import app.planner.core.domain.diary.DoneOfDay
 import app.planner.core.domain.model.DiaryAnswer
 import app.planner.core.domain.model.DiaryEntry
 import app.planner.core.domain.model.Emotion
@@ -51,6 +52,7 @@ private fun DiaryDayPreview() {
             onAddQuestion = {},
             onNotes = {},
             // Предложение напоминать — как оно выглядит внизу страницы (на деле — с третьей записи)
+            done = DoneOfDay(listOf("Зарядка", "Вода"), listOf("Позвонить маме", "Купить хлеб")),
             reminderOffer = LocalTime.of(21, 0),
         )
     }

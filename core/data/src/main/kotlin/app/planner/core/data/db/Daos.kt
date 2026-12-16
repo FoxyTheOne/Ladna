@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -48,6 +49,11 @@ interface TaskDao {
     // Дни повторений, с которыми что-то сделали, — по дню правила (occurrenceDate), а не по дате в плане
     @Query("SELECT * FROM tasks WHERE ruleId IS NOT NULL AND occurrenceDate BETWEEN :from AND :to")
     fun observeOccurrenceTasks(from: LocalDate, to: LocalDate): Flow<List<TaskEntity>>
+
+    // Сделанное с момента from (включительно) до to (не включая) — по времени отметки, а не по дате в плане.
+    // Для «Сделано» внизу страницы дневника
+    @Query("SELECT * FROM tasks WHERE status = 'DONE' AND doneAt >= :from AND doneAt < :to ORDER BY doneAt")
+    fun observeDoneBetween(from: Instant, to: Instant): Flow<List<TaskEntity>>
 
     // Все дни одного правила, ставшие задачами (сделанные, перенесённые, пропущенные)
     @Query("SELECT * FROM tasks WHERE ruleId = :ruleId")

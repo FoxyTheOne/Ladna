@@ -3,6 +3,7 @@ package app.planner.core.domain.repository
 import app.planner.core.domain.model.Slot
 import app.planner.core.domain.model.Task
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -24,6 +25,13 @@ interface ITaskRepository {
      * а не по дате в плане). По ним движок понимает, какие дни уже отмечены.
      */
     fun observeOccurrenceTasks(from: LocalDate, to: LocalDate): Flow<List<Task>>
+
+    /**
+     * Задачи, отмеченные сделанными с [from] (включительно) до [to] (не включая), — по моменту отметки
+     * (doneAt), а не по дате в плане: дело со вторника, сделанное в среду, — среди сделанного в среду.
+     * Сюда входят и шаги целей, и отмеченные дни повторений и привычек. По порядку отметки.
+     */
+    fun observeDoneBetween(from: Instant, to: Instant): Flow<List<Task>>
 
     /** Все дни правила [ruleId], ставшие задачами: сделанные, перенесённые, пропущенные. */
     suspend fun getOccurrenceTasks(ruleId: Long): List<Task>

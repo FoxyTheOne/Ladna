@@ -543,7 +543,7 @@
     <string name="diary_energy_high">много</string>
     <string name="diary_emotions">Что чувствовалось</string>
     <string name="cd_diary_emotions_open">Показать все слова</string>
-    <string name="cd_diary_emotions_close">Свернуть</string>
+    <string name="cd_diary_collapse">Свернуть</string>
     <string name="diary_emotion_calm">спокойствие</string>
     <string name="diary_emotion_joy">радость</string>
     <string name="diary_emotion_gratitude">благодарность</string>
@@ -606,4 +606,10 @@
     <string name="diary_locked">Дневник закрыт</string>
     <string name="diary_unlock">Открыть</string>
     <string name="diary_unlock_prompt">Откройте отпечатком или паролем телефона</string>
+
+    <!-- Дневник: сделано за день -->
+    <string name="diary_done_title">Сделано</string>
+    <string name="diary_done_summary">Сделано: %1$s</string>
+    <string name="diary_done_and_tasks">Сделано: %1$s · и ещё дела</string>
+    <string name="cd_diary_done_open">Показать, что сделано</string>
 </resources>

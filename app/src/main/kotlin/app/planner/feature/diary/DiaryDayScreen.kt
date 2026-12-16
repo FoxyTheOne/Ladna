@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -67,6 +69,7 @@ import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
 import app.planner.core.designsystem.theme.PlannerTheme
+import app.planner.core.domain.diary.DoneOfDay
 import app.planner.core.domain.model.Emotion
 import app.planner.core.domain.model.Energy
 import app.planner.core.domain.model.Mood
@@ -96,6 +99,7 @@ fun DiaryDayScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reminderOffer by viewModel.reminderOffer.collectAsStateWithLifecycle()
+    val done by viewModel.done.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
         onPauseOrDispose { viewModel.saveNow() }
@@ -113,6 +117,7 @@ fun DiaryDayScreen(
         onRefreshQuestion = viewModel::refreshQuestion,
         onAddQuestion = viewModel::addQuestion,
         onNotes = viewModel::setNotes,
+        done = done,
         reminderOffer = reminderOffer,
         onReminderOffer = viewModel::answerReminderOffer,
     )
@@ -127,6 +132,7 @@ fun DiaryDayScreen(
  * consumeWindowInsets — «нижняя панель уже учтена в contentPadding»: без него отступ под клавиатуру
  * получился бы на высоту панели больше.
  *
+ * @param done что сделано в этот день — тихая строка «Сделано» внизу (см. [DoneSection]).
  * @param reminderOffer показать внизу предложение напоминать о дневнике в это время; null — не показывать.
  *   [onReminderOffer] — ответ на него: true — «Напоминать», false — «Не надо».
  */
@@ -144,6 +150,7 @@ fun DiaryDayContent(
     onRefreshQuestion: (index: Int) -> Unit,
     onAddQuestion: () -> Unit,
     onNotes: (String) -> Unit,
+    done: DoneOfDay = DoneOfDay(emptyList(), emptyList()),
     reminderOffer: LocalTime? = null,
     onReminderOffer: (on: Boolean) -> Unit = {},
 ) {
@@ -213,6 +220,8 @@ fun DiaryDayContent(
         )
 
         EmotionsSection(draft.emotions, onEmotion)
+
+        DoneSection(done)
 
         reminderOffer?.let { time -> ReminderOffer(time, onReminderOffer) }
     }
@@ -458,7 +467,7 @@ private fun EmotionsSection(selected: Set<Emotion>, onEmotion: (Emotion) -> Unit
         SectionLabel(stringResource(R.string.diary_emotions), Modifier.weight(1f))
         Icon(
             if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-            stringResource(if (expanded) R.string.cd_diary_emotions_close else R.string.cd_diary_emotions_open),
+            stringResource(if (expanded) R.string.cd_diary_collapse else R.string.cd_diary_emotions_open),
             tint = PlannerTheme.paper.inkMuted,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
         )
@@ -480,6 +489,78 @@ private fun EmotionsSection(selected: Set<Emotion>, onEmotion: (Emotion) -> Unit
     }
 }
 
+
+/**
+ * «Сделано» — тихая строка в самом низу страницы: что сделано в этот день (правило — DiaryDone).
+ *
+ * Свёрнуто: «✓ Сделано: зарядка, вода · и ещё дела» в одну строку. Числа дел нет нарочно — дневник
+ * не оценивает день, и «Сделано: 1 дело» в трудный день могло бы уколоть. Привычек нет — сразу
+ * названия дел, сколько влезет в строку («…» в конце). Пропущенное не показываем нигде.
+ * Нажали — раскрывается полный список: сначала привычки, потом дела по порядку отметки.
+ * Раскрыто или нет — помнит экран, как и «Что чувствовалось» (см. [EmotionsSection]); при раскрытии
+ * страница сама прокручивается к списку — тем же BringIntoViewRequester.
+ *
+ * Ничего не сделано — строки нет совсем: без «0 дел».
+ */
+@Composable
+private fun DoneSection(done: DoneOfDay) {
+    if (done.isEmpty) return
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val list = remember { BringIntoViewRequester() }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            withFrameNanos { }
+            list.bringIntoView()
+        }
+    }
+    val muted = PlannerTheme.paper.inkMuted
+    val summary = when {
+        !expanded && done.habits.isNotEmpty() && done.tasks.isNotEmpty() ->
+            stringResource(R.string.diary_done_and_tasks, done.habits.joinToString(", "))
+
+        !expanded -> stringResource(R.string.diary_done_summary, (done.habits + done.tasks).joinToString(", "))
+        else -> stringResource(R.string.diary_done_title)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+            .clickable { expanded = !expanded }
+            .padding(vertical = 8.dp),
+    ) {
+        Icon(Icons.Outlined.TaskAlt, null, tint = muted, modifier = Modifier.size(18.dp))
+        Text(
+            summary,
+            color = muted,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(start = 10.dp)
+                .weight(1f),
+        )
+        Icon(
+            if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            stringResource(if (expanded) R.string.cd_diary_collapse else R.string.cd_diary_done_open),
+            tint = muted,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+    }
+    if (expanded) {
+        // Отступ слева — под текст строки, а не под значок: список читается как продолжение «Сделано»
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .padding(start = 28.dp)
+                .bringIntoViewRequester(list),
+        ) {
+            (done.habits + done.tasks).forEach { title ->
+                Text(title, color = muted, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
 /**
  * Тихое предложение внизу страницы: «Напоминать о дневнике в 21:00? Только в те дни, когда ничего
  * не записано…» и две кнопки — «Напоминать» и «Не надо». Появляется один раз, с третьей записи

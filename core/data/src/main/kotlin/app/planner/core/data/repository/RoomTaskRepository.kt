@@ -47,6 +47,9 @@ class RoomTaskRepository @Inject constructor(
     override fun observeOccurrenceTasks(from: LocalDate, to: LocalDate): Flow<List<Task>> =
         taskDao.observeOccurrenceTasks(from, to).map { it.map { e -> e.toDomain() } }
 
+    override fun observeDoneBetween(from: Instant, to: Instant): Flow<List<Task>> =
+        taskDao.observeDoneBetween(from, to).map { it.map { e -> e.toDomain() } }
+
     override suspend fun getOccurrenceTasks(ruleId: Long): List<Task> =
         taskDao.getOfRule(ruleId).map { it.toDomain() }
 
