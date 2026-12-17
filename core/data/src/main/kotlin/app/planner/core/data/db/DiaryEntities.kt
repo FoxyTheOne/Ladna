@@ -1,5 +1,6 @@
 package app.planner.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -32,6 +33,9 @@ data class DiaryEntryEntity(
     val energy: String?,
     val emotions: String,
     val updatedAt: Instant,
+    /** Пример из знакомства (см. DiaryEntry.isSample). Колонка появилась в версии базы 16; у старых строк 0. */
+    @ColumnInfo(defaultValue = "0")
+    val isSample: Boolean = false,
 )
 
 /**
@@ -84,6 +88,7 @@ fun DiaryEntry.toEntity() = DiaryEntryEntity(
     // sorted — порядок в строке всегда один и тот же, как в наборе слов
     emotions = emotions.sorted().joinToString(",") { it.name },
     updatedAt = updatedAt,
+    isSample = isSample,
 )
 
 /** Ответы записи — строками таблицы, по порядку (место = номер в списке). */
@@ -100,6 +105,7 @@ fun DiaryEntryWithAnswers.toDomain() = DiaryEntry(
     // Room не обещает порядок строк из @Relation — сортируем сами
     answers = answers.sortedBy { it.position }.map { DiaryAnswer(it.questionKey, it.text) },
     updatedAt = entry.updatedAt,
+    isSample = entry.isSample,
 )
 
 /** «CALM,GRATITUDE» → набор эмоций. Неизвестные слова пропускаем. */

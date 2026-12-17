@@ -8,6 +8,7 @@ import app.planner.core.domain.model.RecurrenceRule
 import app.planner.core.domain.model.Reminder
 import app.planner.core.domain.model.Repeat
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
@@ -297,6 +298,39 @@ class BackupFormatTest {
         """.trimIndent()
 
         assertTrue(backupJson.decodeFromString(BackupSnapshot.serializer(), v15).diary.isEmpty())
+    }
+
+    @Test
+    fun `backup of format 16 has no samples except tasks, format 17 keeps sample marks`() {
+        val v16 = """
+            {"formatVersion":16,"exportedAt":"2026-12-10T10:00:00Z",
+             "lists":[{"id":2,"name":"Покупки","color":"OCHRE","position":0,"isInbox":false}],
+             "tasks":[],"goals":[{"id":3,"title":"Порядок в шкафу","createdAt":"2026-12-01T09:00:00Z"}],
+             "diary":[{"date":"2026-12-09","updatedAt":"2026-12-09T21:00:00Z"}]}
+        """.trimIndent()
+        val old = backupJson.decodeFromString(BackupSnapshot.serializer(), v16)
+        assertFalse(old.lists.single().isSample)
+        assertFalse(old.goals.single().isSample)
+        assertFalse(old.diary.single().isSample)
+
+        val v17 = v16.replace("\"formatVersion\":16", "\"formatVersion\":17")
+            .replace("\"isInbox\":false", "\"isInbox\":false,\"isSample\":true")
+            .replace("\"title\":\"Порядок в шкафу\"", "\"title\":\"Порядок в шкафу\",\"isSample\":true")
+            .replace("\"date\":\"2026-12-09\"", "\"date\":\"2026-12-09\",\"isSample\":true")
+        val samples = backupJson.decodeFromString(BackupSnapshot.serializer(), v17)
+        assertTrue(samples.lists.single().isSample)
+        assertTrue(samples.goals.single().isSample)
+        assertTrue(samples.diary.single().isSample)
+    }
+
+    @Test
+    fun `sample mark of a rule survives the file`() {
+        val rule = RecurrenceRule(
+            id = 4, title = "Стакан воды", repeat = Repeat.Daily, startDate = LocalDate.of(2026, 12, 17),
+            isHabit = true, isSample = true,
+        )
+        val text = backupJson.encodeToString(RuleDto.serializer(), rule.toDto())
+        assertEquals(rule, backupJson.decodeFromString(RuleDto.serializer(), text).toDomain())
     }
 
     @Test

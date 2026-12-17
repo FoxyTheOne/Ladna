@@ -38,6 +38,8 @@ import java.time.MonthDay
  *   («за месяц» — 30, «за 2 недели» — 14, «за неделю» — 7); null — без подготовки.
  * @param position место в ряду: привычки на «Сегодня» и на экране «Привычки» идут по нему —
  *   как человек их расставил, перетаскивая. Новые правила встают в конец (см. TaskCommands.save).
+ * @param isSample пример из знакомства с приложением (см. Samples). Поправили в редакторе — повторение своё,
+ *   пометка снимается. Удаляется пример вместе со всеми своими отметками.
  */
 data class RecurrenceRule(
     val id: Long = 0,
@@ -54,6 +56,7 @@ data class RecurrenceRule(
     val position: Int = 0,
     val reminder: Reminder? = null,
     val prepDays: Int? = null,
+    val isSample: Boolean = false,
 )
 
 /** В чём считается интервал «после выполнения» (см. [Repeat.AfterDone]). */

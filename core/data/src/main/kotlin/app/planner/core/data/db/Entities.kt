@@ -126,6 +126,9 @@ data class TaskListEntity(
     val color: ListColor,
     val position: Int,
     val isInbox: Boolean,
+    /** Пример из знакомства (см. TaskList.isSample). Колонка появилась в версии базы 16; у старых строк 0. */
+    @ColumnInfo(defaultValue = "0")
+    val isSample: Boolean = false,
 )
 
 // Функции-расширения: вызываются как методы (`entity.toDomain()`), хотя объявлены вне класса
@@ -184,7 +187,7 @@ fun Task.toEntity() = TaskEntity(
 )
 
 fun TaskListEntity.toDomain() =
-    TaskList(id = id, name = name, color = color, position = position, isInbox = isInbox)
+    TaskList(id = id, name = name, color = color, position = position, isInbox = isInbox, isSample = isSample)
 
 fun TaskList.toEntity() =
-    TaskListEntity(id = id, name = name, color = color, position = position, isInbox = isInbox)
+    TaskListEntity(id = id, name = name, color = color, position = position, isInbox = isInbox, isSample = isSample)

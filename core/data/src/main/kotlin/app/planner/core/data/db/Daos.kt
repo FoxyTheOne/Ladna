@@ -108,6 +108,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE date IS NULL AND status = 'OPEN' ORDER BY createdAt DESC")
     fun observeUnscheduled(): Flow<List<TaskEntity>>
 
+    /** Все задачи, и сделанные — для кнопки «Удалить все примеры» (см. Samples). */
+    @Query("SELECT * FROM tasks")
+    fun observeAll(): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: Long): TaskEntity?
 

@@ -1,5 +1,6 @@
 package app.planner.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -23,6 +24,9 @@ data class GoalEntity(
     val position: Int,
     val createdAt: Instant,
     val achievedOn: LocalDate?,
+    /** Пример из знакомства (см. Goal.isSample). Колонка появилась в версии базы 16; у старых строк 0. */
+    @ColumnInfo(defaultValue = "0")
+    val isSample: Boolean = false,
 )
 
 /**
@@ -52,12 +56,12 @@ data class GoalStageEntity(
 
 fun GoalEntity.toDomain() = Goal(
     id = id, title = title, why = why, note = note, deadline = deadline,
-    position = position, createdAt = createdAt, achievedOn = achievedOn,
+    position = position, createdAt = createdAt, achievedOn = achievedOn, isSample = isSample,
 )
 
 fun Goal.toEntity() = GoalEntity(
     id = id, title = title, why = why, note = note, deadline = deadline,
-    position = position, createdAt = createdAt, achievedOn = achievedOn,
+    position = position, createdAt = createdAt, achievedOn = achievedOn, isSample = isSample,
 )
 
 fun GoalStageEntity.toDomain() = GoalStage(id = id, goalId = goalId, title = title, position = position)

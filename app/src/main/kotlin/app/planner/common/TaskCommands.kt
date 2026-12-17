@@ -141,7 +141,9 @@ class TaskCommands @Inject constructor(
         val (task, newListName, repeat, isHabit, habitGoalId) = result
         // Правило «какой цвет и где встаёт новый список» — в CreateListUseCase (domain)
         val listId = if (newListName.isNullOrBlank()) task.listId else createList(newListName)
-        val saved = task.copy(listId = listId)
+        // Поправили пример из знакомства — он уже свой: пометка снимается, и «Удалить все примеры» его
+        // не тронет (см. Samples). Иначе через месяц кнопка удалила бы то, чем давно пользуются
+        val saved = task.copy(listId = listId, isSample = false)
         val ruleDraftId = task.ruleId.takeIf { task.isRuleDraft }
         when {
             repeat != null -> {
@@ -159,7 +161,7 @@ class TaskCommands @Inject constructor(
                 // Новое правило встаёт в конец ряда: новая привычка — последней «таблеткой»,
                 // а не первой (иначе она сдвинула бы всё, что человек уже расставил)
                 val position = if (existing == null) nextRulePosition() else rule.position
-                rules.save(rule.copy(position = position))
+                rules.save(rule.copy(position = position, isSample = false))
                 // Правило поменяли — его перенесённые, ещё не сделанные дни получают новое название и список
                 // (дата и время остаются: это перенос). Сделанные дни не трогаем — это история
                 if (existing != null) {

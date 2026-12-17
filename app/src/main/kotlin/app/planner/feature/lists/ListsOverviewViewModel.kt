@@ -104,10 +104,11 @@ class ListsOverviewViewModel @Inject constructor(
     fun reorderLists(ids: List<Long>) = viewModelScope.launch { listRepository.reorder(ids) }
 
     // Новый список (id = 0) создаёт CreateListUseCase — он знает, куда его поставить;
-    // существующий (переименовали, сменили цвет) просто сохраняем
+    // существующий (переименовали, сменили цвет) просто сохраняем. Список-пример из знакомства
+    // после этого свой: пометка снимается (см. Samples)
     fun saveList(list: TaskList, onSaved: (Long) -> Unit = {}) = viewModelScope.launch {
         val id =
-            if (list.id == 0L) createList(list.name, list.color) else listRepository.upsert(list)
+            if (list.id == 0L) createList(list.name, list.color) else listRepository.upsert(list.copy(isSample = false))
         onSaved(id)
     }
 

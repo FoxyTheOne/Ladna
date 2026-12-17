@@ -109,7 +109,8 @@ class ListDetailViewModel @Inject constructor(
         viewModelScope.launch { commands.pauseRule(ruleId, until) }
 
     fun resumeRule(ruleId: Long) = viewModelScope.launch { commands.resumeRule(ruleId) }
-    fun saveList(list: TaskList) = viewModelScope.launch { listRepository.upsert(list) }
+    /** Переименовали или перекрасили. Список-пример из знакомства после этого свой: пометка снимается (см. Samples). */
+    fun saveList(list: TaskList) = viewModelScope.launch { listRepository.upsert(list.copy(isSample = false)) }
 
     /** Можно ли дать списку такое название (для подсказки в окне списка). [exceptId] — сам переименовываемый список. */
     fun checkListName(name: String, exceptId: Long): ListNameProblem? =

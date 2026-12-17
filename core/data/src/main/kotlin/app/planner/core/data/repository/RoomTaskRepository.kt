@@ -83,6 +83,9 @@ class RoomTaskRepository @Inject constructor(
     override fun observeOpen(): Flow<List<Task>> =
         taskDao.observeOpen().map { it.map { e -> e.toDomain() } }
 
+    override fun observeAll(): Flow<List<Task>> =
+        taskDao.observeAll().map { it.map { e -> e.toDomain() } }
+
     // Список пар (список, число) превращаем в словарь, чтобы экран брал число по id списка
     override fun observeOpenCountsByList(): Flow<Map<Long, Int>> =
         taskDao.observeOpenCounts().map { rows -> rows.associate { it.listId to it.count } }

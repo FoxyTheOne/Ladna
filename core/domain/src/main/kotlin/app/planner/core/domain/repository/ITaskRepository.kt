@@ -72,6 +72,9 @@ interface ITaskRepository {
     /** Все открытые задачи — для поиска в оглавлении списков. */
     fun observeOpen(): Flow<List<Task>>
 
+    /** Все задачи, и сделанные, и дни повторений — для кнопки «Удалить все примеры» (см. Samples). */
+    fun observeAll(): Flow<List<Task>>
+
     /** Сколько открытых задач в каждом списке: id списка → число. Для счётчиков в оглавлении. */
     fun observeOpenCountsByList(): Flow<Map<Long, Int>>
 

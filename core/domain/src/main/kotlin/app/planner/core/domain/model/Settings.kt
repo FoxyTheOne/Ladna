@@ -83,6 +83,12 @@ data class PlannerSettings(
     val reviewReminderSound: Boolean = false,
     /** Уже предлагали включить уведомление внизу итогов. Предлагаем один раз (WeeklyReview.offerVisible). */
     val reviewReminderOfferShown: Boolean = false,
+    /**
+     * Знакомство с приложением уже прошли (или пропустили). Пока false, при запуске вместо «Сегодня»
+     * открываются три экрана знакомства. Тем, у кого в приложении уже есть свои дела, знакомство
+     * не показываем: ставим true сами, не спрашивая (см. MainViewModel).
+     */
+    val onboardingDone: Boolean = false,
 ) {
     /** В какую часть дня попадает задача с точным временем. */
     fun partOfDayFor(time: LocalTime): PartOfDay = when {

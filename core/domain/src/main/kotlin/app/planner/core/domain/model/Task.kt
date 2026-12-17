@@ -84,7 +84,10 @@ data class Task(
      * Отметили — Recurrence.afterDoneTaskDue создаст следующую (см. Repeat.AfterDone).
      */
     val afterRuleId: Long? = null,
-    /** Пример из онбординга — такие задачи помечены и легко удаляются. */
+    /**
+     * Пример из знакомства с приложением (см. Samples). Все примеры убирает одна кнопка в настройках.
+     * Поправили пример в редакторе — он становится своим, и пометка снимается (TaskCommands.save).
+     */
     val isSample: Boolean = false,
     val createdAt: Instant = Instant.now(),
     val doneAt: Instant? = null,

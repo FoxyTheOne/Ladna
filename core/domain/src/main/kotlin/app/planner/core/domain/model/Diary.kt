@@ -17,6 +17,8 @@ import java.time.LocalDate
  * @param emotions слова-эмоции из готового набора ([Emotion]), сколько угодно.
  * @param answers ответы по порядку: на вопросы-подсказки и свободный текст (см. [DiaryAnswer]).
  * @param updatedAt когда запись меняли в последний раз.
+ * @param isSample пример из знакомства с приложением (см. Samples). Дописали в неё что-то — запись своя:
+ *   страница дня собирает новую запись без пометки (DiaryDraft.toEntry).
  */
 data class DiaryEntry(
     val date: LocalDate,
@@ -25,6 +27,7 @@ data class DiaryEntry(
     val emotions: Set<Emotion> = emptySet(),
     val answers: List<DiaryAnswer> = emptyList(),
     val updatedAt: Instant = Instant.now(),
+    val isSample: Boolean = false,
 ) {
     /** В записи ничего нет: ни текста, ни отметок. Такую не сохраняем, а удаляем (см. IDiaryRepository.save). */
     val isEmpty: Boolean

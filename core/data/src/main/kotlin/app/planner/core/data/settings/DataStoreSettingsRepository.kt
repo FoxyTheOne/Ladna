@@ -66,6 +66,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val reviewReminderTime = intPreferencesKey("review_reminder_minutes")
         val reviewReminderSound = booleanPreferencesKey("review_reminder_sound")
         val reviewReminderOfferShown = booleanPreferencesKey("review_reminder_offer_shown")
+        val onboardingDone = booleanPreferencesKey("onboarding_done")
     }
 
     // Подписка, которая видит изменения в dataStore.data (после update()), которая преобразует данные (.map) и рассылает подписчикам на settings.
@@ -110,6 +111,7 @@ class DataStoreSettingsRepository @Inject constructor(
             prefs[Keys.reviewReminderTime] = new.reviewReminderTime.toMinutes()
             prefs[Keys.reviewReminderSound] = new.reviewReminderSound
             prefs[Keys.reviewReminderOfferShown] = new.reviewReminderOfferShown
+            prefs[Keys.onboardingDone] = new.onboardingDone
         }
     }
 
@@ -142,6 +144,7 @@ class DataStoreSettingsRepository @Inject constructor(
             reviewReminderTime = this[Keys.reviewReminderTime]?.let(::minutesToTime) ?: defaults.reviewReminderTime,
             reviewReminderSound = this[Keys.reviewReminderSound] ?: defaults.reviewReminderSound,
             reviewReminderOfferShown = this[Keys.reviewReminderOfferShown] ?: defaults.reviewReminderOfferShown,
+            onboardingDone = this[Keys.onboardingDone] ?: defaults.onboardingDone,
         )
     }
 

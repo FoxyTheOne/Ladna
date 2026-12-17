@@ -5,8 +5,10 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.planner.core.data.repository.RoomDiaryRepository
+import app.planner.core.data.repository.RoomGoalRepository
 import app.planner.core.data.repository.RoomMedicationRepository
 import app.planner.core.data.repository.RoomRecurrenceRepository
+import app.planner.core.data.repository.RoomTaskListRepository
 import app.planner.core.domain.model.DiaryAnswer
 import app.planner.core.domain.model.DiaryEntry
 import app.planner.core.domain.model.Goal
@@ -23,6 +25,7 @@ import app.planner.core.domain.model.TaskStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -468,6 +471,49 @@ class MigrationTest {
             )
             repo.save(entry)
             assertEquals(entry, repo.observeEntry(dec3).first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun migrate15To16_oldRowsAreNotSamples() = runBlocking {
+        val dec10 = LocalDate.of(2026, 12, 10)
+        helper.createDatabase(dbName, 15).apply {
+            execSQL("INSERT INTO task_lists (id, name, color, position, isInbox) VALUES (2, 'Дом', 'SAGE', 0, 0)")
+            execSQL(
+                "INSERT INTO goals (id, title, why, note, position, createdAt) " +
+                    "VALUES (3, 'Ремонт', '', '', 0, 0)",
+            )
+            execSQL(
+                "INSERT INTO recurrence_rules (id, title, startDate, repeatType, pauses, isHabit, position) " +
+                    "VALUES (1, 'Вода', ${dec10.toEpochDay()}, 'DAILY', '[]', 1, 0)",
+            )
+            execSQL(
+                "INSERT INTO diary_entries (date, emotions, updatedAt) VALUES (${dec10.toEpochDay()}, '', 0)",
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(dbName, 16, true).close()
+
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.databaseBuilder(context, PlannerDatabase::class.java, dbName).build()
+        try {
+            // Всё, что было до знакомства с приложением, — своё, не пример
+            val lists = RoomTaskListRepository(db)
+            val goals = RoomGoalRepository(db)
+            val rules = RoomRecurrenceRepository(db)
+            assertFalse(lists.observeLists().first().single { it.id == 2L }.isSample)
+            assertFalse(goals.getGoal(3)!!.isSample)
+            assertFalse(rules.getRule(1)!!.isSample)
+            assertFalse(db.diaryDao().getAll().single().isSample)
+
+            // Пометка «пример» записывается и читается обратно
+            goals.save(goals.getGoal(3)!!.copy(isSample = true))
+            assertTrue(goals.getGoal(3)!!.isSample)
+            rules.save(rules.getRule(1)!!.copy(isSample = true))
+            assertTrue(rules.getRule(1)!!.isSample)
         } finally {
             db.close()
         }

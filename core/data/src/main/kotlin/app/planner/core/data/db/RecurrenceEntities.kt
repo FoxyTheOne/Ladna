@@ -106,6 +106,9 @@ data class RecurrenceRuleEntity(
      * Колонка появилась в версии базы 13; у других вариантов пустая.
      */
     val intervalUnit: String? = null,
+    /** Пример из знакомства (см. RecurrenceRule.isSample). Колонка появилась в версии базы 16; у старых строк 0. */
+    @ColumnInfo(defaultValue = "0")
+    val isSample: Boolean = false,
 )
 
 // Названия вариантов в колонке repeatType. Их нельзя переименовывать: они уже лежат в базах людей.
@@ -154,6 +157,7 @@ fun RecurrenceRule.toEntity(): RecurrenceRuleEntity {
         reminderMinutesBefore = (reminder as? Reminder.BeforeTime)?.minutes,
         reminderAt = (reminder as? Reminder.AtTime)?.time,
         prepDays = prepDays,
+        isSample = isSample,
         repeatType = "",
         weekdays = null,
         everyNDays = null,
@@ -212,6 +216,7 @@ fun RecurrenceRuleEntity.toDomain(): RecurrenceRule {
         reminder = reminderMinutesBefore?.let { Reminder.BeforeTime(it) }
             ?: reminderAt?.let { Reminder.AtTime(it) },
         prepDays = prepDays,
+        isSample = isSample,
     )
 }
 

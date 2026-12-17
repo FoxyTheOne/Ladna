@@ -62,6 +62,8 @@ import javax.inject.Singleton
  * - 15 — свой порядок задач: у задач `listPosition` (место в списке) и `dayPosition` (место в дне).
  *   В старых файлах их нет — «не расставляли», порядок как раньше.
  * - 16 — дневник (`diary`): записи дней с настроением, силами, эмоциями и ответами. В старых файлах его нет — записей нет.
+ * - 17 — пометка «пример» (`isSample`) у списков, целей, правил и записей дневника — примеры из знакомства
+ *   с приложением. В старых файлах её нет — значит, не пример.
  *
  * Даты в файле записаны текстом (`"2026-10-12"`), а не числами, как в базе: файл — это
  * «на всякий случай», и его должно быть можно прочитать глазами и через много лет.
@@ -71,7 +73,7 @@ class BackupManager @Inject constructor(
     private val db: PlannerDatabase,
 ) {
     companion object {
-        const val FORMAT_VERSION = 16
+        const val FORMAT_VERSION = 17
     }
 
     private val json = backupJson
@@ -170,6 +172,7 @@ data class TaskListDto(
     val color: String,
     val position: Int,
     val isInbox: Boolean,
+    val isSample: Boolean = false,
 )
 
 @Serializable
@@ -199,7 +202,7 @@ data class TaskDto(
     val dayPosition: Int? = null,
 )
 
-private fun TaskListEntity.toDto() = TaskListDto(id, name, color.name, position, isInbox)
+private fun TaskListEntity.toDto() = TaskListDto(id, name, color.name, position, isInbox, isSample)
 
 private fun TaskListDto.toEntity() = TaskListEntity(
     id = id,
@@ -207,6 +210,7 @@ private fun TaskListDto.toEntity() = TaskListEntity(
     color = runCatching { ListColor.valueOf(color) }.getOrDefault(ListColor.SAGE),
     position = position,
     isInbox = isInbox,
+    isSample = isSample,
 )
 
 private fun TaskEntity.toDto() = TaskDto(
@@ -272,6 +276,7 @@ data class GoalDto(
     val position: Int = 0,
     val createdAt: String,
     val achievedOn: String? = null,
+    val isSample: Boolean = false,
 )
 
 @Serializable
@@ -286,6 +291,7 @@ private fun GoalEntity.toDto() = GoalDto(
     position = position,
     createdAt = createdAt.toString(),
     achievedOn = achievedOn?.toString(),
+    isSample = isSample,
 )
 
 private fun GoalDto.toEntity() = GoalEntity(
@@ -297,6 +303,7 @@ private fun GoalDto.toEntity() = GoalEntity(
     position = position,
     createdAt = Instant.parse(createdAt),
     achievedOn = achievedOn?.let(LocalDate::parse),
+    isSample = isSample,
 )
 
 private fun GoalStageEntity.toDto() = GoalStageDto(id, goalId, title, position)
@@ -325,6 +332,7 @@ data class RuleDto(
     val reminderMinutesBefore: Int? = null,
     val reminderAt: String? = null,
     val prepDays: Int? = null,
+    val isSample: Boolean = false,
 )
 
 /**
@@ -367,6 +375,7 @@ internal fun RecurrenceRule.toDto() = RuleDto(
     reminderMinutesBefore = (reminder as? Reminder.BeforeTime)?.minutes,
     reminderAt = (reminder as? Reminder.AtTime)?.time?.toString(),
     prepDays = prepDays,
+    isSample = isSample,
 )
 
 internal fun RuleDto.toDomain() = RecurrenceRule(
@@ -385,6 +394,7 @@ internal fun RuleDto.toDomain() = RecurrenceRule(
     reminder = reminderMinutesBefore?.let { Reminder.BeforeTime(it) }
         ?: reminderAt?.let { Reminder.AtTime(LocalTime.parse(it)) },
     prepDays = prepDays,
+    isSample = isSample,
 )
 
 /**
@@ -513,6 +523,7 @@ data class DiaryEntryDto(
     val emotions: List<String> = emptyList(),
     val answers: List<DiaryAnswerDto> = emptyList(),
     val updatedAt: String,
+    val isSample: Boolean = false,
 )
 
 /** Ответ в записи: ключ вопроса (null — свободный текст) и сам текст. Порядок — как в списке. */
@@ -534,6 +545,7 @@ private fun diaryToDto(entries: List<DiaryEntryEntity>, answers: List<DiaryAnswe
             answers = byDate[entry.date].orEmpty().sortedBy { it.position }
                 .map { DiaryAnswerDto(it.questionKey, it.text) },
             updatedAt = entry.updatedAt.toString(),
+            isSample = entry.isSample,
         )
     }
 }
@@ -544,6 +556,7 @@ private fun DiaryEntryDto.toEntity() = DiaryEntryEntity(
     energy = energy,
     emotions = emotions.joinToString(","),
     updatedAt = Instant.parse(updatedAt),
+    isSample = isSample,
 )
 
 private fun DiaryEntryDto.answerEntities() = answers.mapIndexed { index, answer ->

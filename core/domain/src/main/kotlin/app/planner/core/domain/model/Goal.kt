@@ -26,6 +26,11 @@ data class Goal(
     val position: Int = 0,
     val createdAt: Instant = Instant.now(),
     val achievedOn: LocalDate? = null,
+    /**
+     * Пример из знакомства с приложением (см. Samples). Поправили цель в редакторе — она своя,
+     * пометка снимается. Добавили свой шаг — кнопка «Удалить все примеры» цель не тронет.
+     */
+    val isSample: Boolean = false,
 ) {
     val isAchieved: Boolean get() = achievedOn != null
 }

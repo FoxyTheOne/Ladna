@@ -126,7 +126,8 @@ class GoalViewModel @Inject constructor(
         )
     }
 
-    fun saveGoal(goal: Goal) = viewModelScope.launch { goals.save(goal) }
+    /** Сохранить из редактора цели. Поправили цель-пример из знакомства — она своя, пометка снимается (см. Samples). */
+    fun saveGoal(goal: Goal) = viewModelScope.launch { goals.save(goal.copy(isSample = false)) }
 
     /** Отметить цель достигнутой: она уходит в архив. «Отменить» — вернуть как было. */
     fun achieve() = viewModelScope.launch {
