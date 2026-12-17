@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import app.planner.common.DateTexts
 import app.planner.common.TaskCommands
 import app.planner.core.domain.diary.DiaryDay
 import app.planner.core.domain.diary.DiaryQuestions
@@ -20,6 +21,7 @@ import app.planner.core.domain.repository.IMedicationRepository
 import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskRepository
+import app.planner.core.domain.review.WeeklyReview
 import app.planner.feature.diary.DiaryBank
 import app.planner.reminders.ReminderReceiver.Companion.ACTION_DIARY_REMINDER
 import app.planner.reminders.ReminderReceiver.Companion.ACTION_DONE
@@ -68,6 +70,7 @@ import javax.inject.Inject
  * И [ACTION_TEST] — пробное напоминание со страницы «Надёжность напоминаний».
  * И [ACTION_EVENING_SUMMARY] — вечерняя сводка: что завтра.
  * И [ACTION_DIARY_REMINDER] — напоминание о дневнике с вопросом дня.
+ * И [ACTION_REVIEW_REMINDER] — «Подвести неделю?» в последний день недели.
  *
  * BroadcastReceiver — маленький «приёмник» сигналов от системы. Android создаёт его на один
  * сигнал, вызывает [onReceive] и сразу о нём забывает. Работать долго ему нельзя: на всё около
@@ -95,6 +98,7 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_DOSE_DISMISSED = "app.planner.action.DOSE_DISMISSED"
         const val ACTION_EVENING_SUMMARY = "app.planner.action.EVENING_SUMMARY"
         const val ACTION_DIARY_REMINDER = "app.planner.action.DIARY_REMINDER"
+        const val ACTION_REVIEW_REMINDER = "app.planner.action.REVIEW_REMINDER"
         const val EXTRA_TASK_ID = "taskId"
         const val EXTRA_RULE_ID = "ruleId"
         const val EXTRA_MEDICATION_ID = "medicationId"
@@ -173,6 +177,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     ACTION_TEST -> notifications.showTest()
                     ACTION_EVENING_SUMMARY -> onEveningSummary()
                     ACTION_DIARY_REMINDER -> onDiaryReminder(context)
+                    ACTION_REVIEW_REMINDER -> onReviewReminder()
                     ACTION_REMIND, ACTION_DONE, ACTION_SNOOZE -> onTask(intent)
                     ACTION_REMIND_RULE, ACTION_RULE_DONE, ACTION_RULE_SNOOZE -> onRuleDay(intent)
                     ACTION_REMIND_DOSE, ACTION_DOSE_TAKEN, ACTION_DOSE_SNOOZE, ACTION_DOSE_DISMISSED -> onDose(intent)
@@ -293,6 +298,21 @@ class ReminderReceiver : BroadcastReceiver() {
             // Текст вопроса — из ресурсов, на языке приложения (context приёмника знает выбранный язык)
             val text = question?.let { DiaryBank.textOf(it.key) }?.let(context::getString)
             if (text != null) notifications.showDiary(text)
+        }
+        sync.syncNow()
+    }
+
+    /**
+     * «Подвести неделю?». Уведомление — только если сегодня последний день недели и её ещё не подвели
+     * (WeeklyReview.remindToday): подвела днём — вечером молчим. Потом — syncNow: встанет будильник
+     * на следующую неделю.
+     */
+    private suspend fun onReviewReminder() {
+        val current = settings.settings.first()
+        val today = LocalDate.now()
+        val weekStart = DateTexts.startOfWeek(today)
+        if (current.reviewReminder && WeeklyReview.remindToday(today, weekStart, current.reviewHandledWeek)) {
+            notifications.showReview(weekStart)
         }
         sync.syncNow()
     }

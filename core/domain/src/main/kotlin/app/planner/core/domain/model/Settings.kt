@@ -72,6 +72,17 @@ data class PlannerSettings(
      * про эту неделю больше не надо (см. WeeklyReview.cardVisible).
      */
     val reviewHandledWeek: LocalDate? = null,
+    /**
+     * Уведомление «Подвести неделю?» в последний день недели, в [reviewReminderTime]. Приходит, только если
+     * неделю ещё не подвели (см. WeeklyReview.remindToday). По умолчанию выключено: включают в настройках
+     * или в тихом предложении внизу итогов обзора.
+     */
+    val reviewReminder: Boolean = false,
+    val reviewReminderTime: LocalTime = LocalTime.of(18, 0),
+    /** Звучит ли уведомление обзора. По умолчанию нет — мягкий повод, как дневник. */
+    val reviewReminderSound: Boolean = false,
+    /** Уже предлагали включить уведомление внизу итогов. Предлагаем один раз (WeeklyReview.offerVisible). */
+    val reviewReminderOfferShown: Boolean = false,
 ) {
     /** В какую часть дня попадает задача с точным временем. */
     fun partOfDayFor(time: LocalTime): PartOfDay = when {

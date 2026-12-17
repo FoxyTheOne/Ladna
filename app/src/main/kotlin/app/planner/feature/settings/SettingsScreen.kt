@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
@@ -389,6 +390,20 @@ fun SettingsContent(
                     onSound = { sound -> onUpdate { it.copy(diaryReminderSound = sound) } },
                     onOpenSystem = { onOpenChannel(ReminderNotifications.CHANNEL_DIARY) },
                 )
+                DashedRule()
+                DailyNotificationRows(
+                    icon = Icons.Outlined.DateRange,
+                    title = R.string.review_title,
+                    hint = R.string.review_reminder_setting_hint,
+                    on = settings.reviewReminder,
+                    time = settings.reviewReminderTime,
+                    sound = settings.reviewReminderSound,
+                    state = channels.review,
+                    onSwitch = { on -> onUpdate { it.copy(reviewReminder = on) } },
+                    onTime = { time -> onUpdate { it.copy(reviewReminderTime = time) } },
+                    onSound = { sound -> onUpdate { it.copy(reviewReminderSound = sound) } },
+                    onOpenSystem = { onOpenChannel(ReminderNotifications.CHANNEL_REVIEW) },
+                )
             } else {
                 NotificationRow(
                     icon = Icons.Outlined.NotificationsOff,
@@ -495,6 +510,7 @@ data class ChannelStates(
     val medications: ChannelState,
     val summary: ChannelState,
     val diary: ChannelState,
+    val review: ChannelState,
 )
 
 /**
@@ -560,6 +576,7 @@ private fun readChannels(context: Context) = ChannelStates(
     medications = ReminderHealth.channelState(context, ReminderNotifications.CHANNEL_MEDICATIONS),
     summary = ReminderHealth.channelState(context, ReminderNotifications.CHANNEL_SUMMARY),
     diary = ReminderHealth.channelState(context, ReminderNotifications.CHANNEL_DIARY),
+    review = ReminderHealth.channelState(context, ReminderNotifications.CHANNEL_REVIEW),
 )
 
 /**

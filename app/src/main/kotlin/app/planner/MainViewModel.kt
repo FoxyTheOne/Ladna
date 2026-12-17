@@ -16,7 +16,7 @@ import app.planner.core.domain.repository.IMedicationRepository
 import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskRepository
-import app.planner.navigation.Tab
+import app.planner.navigation.OpenTarget
 import app.planner.reminders.ReminderHealth
 import app.planner.reminders.ReminderQuestion
 import app.planner.reminders.ReminderQuestions
@@ -138,21 +138,21 @@ class MainViewModel @Inject constructor(
     }
 
     /**
-     * Какую вкладку открыть, когда приложение открыли из уведомления (например, о дневнике — «Дневник»);
-     * null — ничего особенного, обычный запуск. Ставит [openTab], `PlannerApp` переходит и зовёт [tabOpened].
+     * Куда перейти, когда приложение открыли из уведомления (о дневнике — «Дневник», об обзоре — обзор недели);
+     * null — ничего особенного, обычный запуск. Ставит [open], `PlannerApp` переходит и зовёт [opened].
      *
      * Почему через ViewModel, а не сразу: Intent приходит в Activity до того, как нарисована навигация,
      * а переход делает навигация. ViewModel держит просьбу, пока её не выполнят.
      */
-    private val _tabToOpen = MutableStateFlow<Tab?>(null)
-    val tabToOpen: StateFlow<Tab?> = _tabToOpen.asStateFlow()
+    private val _toOpen = MutableStateFlow<OpenTarget?>(null)
+    val toOpen: StateFlow<OpenTarget?> = _toOpen.asStateFlow()
 
-    fun openTab(tab: Tab) {
-        _tabToOpen.value = tab
+    fun open(target: OpenTarget) {
+        _toOpen.value = target
     }
 
-    fun tabOpened() {
-        _tabToOpen.value = null
+    fun opened() {
+        _toOpen.value = null
     }
 
     /** Окно «Точное время» закрыли (любым ответом) — больше его не показываем. */

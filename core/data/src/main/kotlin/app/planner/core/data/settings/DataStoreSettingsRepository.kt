@@ -62,6 +62,10 @@ class DataStoreSettingsRepository @Inject constructor(
         val diaryReminderOfferShown = booleanPreferencesKey("diary_reminder_offer_shown")
         val diaryLock = booleanPreferencesKey("diary_lock")
         val reviewHandledWeek = longPreferencesKey("review_handled_week")
+        val reviewReminder = booleanPreferencesKey("review_reminder")
+        val reviewReminderTime = intPreferencesKey("review_reminder_minutes")
+        val reviewReminderSound = booleanPreferencesKey("review_reminder_sound")
+        val reviewReminderOfferShown = booleanPreferencesKey("review_reminder_offer_shown")
     }
 
     // Подписка, которая видит изменения в dataStore.data (после update()), которая преобразует данные (.map) и рассылает подписчикам на settings.
@@ -102,6 +106,10 @@ class DataStoreSettingsRepository @Inject constructor(
             prefs[Keys.diaryLock] = new.diaryLock
             val reviewed = new.reviewHandledWeek
             if (reviewed != null) prefs[Keys.reviewHandledWeek] = reviewed.toEpochDay() else prefs.remove(Keys.reviewHandledWeek)
+            prefs[Keys.reviewReminder] = new.reviewReminder
+            prefs[Keys.reviewReminderTime] = new.reviewReminderTime.toMinutes()
+            prefs[Keys.reviewReminderSound] = new.reviewReminderSound
+            prefs[Keys.reviewReminderOfferShown] = new.reviewReminderOfferShown
         }
     }
 
@@ -130,6 +138,10 @@ class DataStoreSettingsRepository @Inject constructor(
             diaryReminderOfferShown = this[Keys.diaryReminderOfferShown] ?: defaults.diaryReminderOfferShown,
             diaryLock = this[Keys.diaryLock] ?: defaults.diaryLock,
             reviewHandledWeek = this[Keys.reviewHandledWeek]?.let(LocalDate::ofEpochDay),
+            reviewReminder = this[Keys.reviewReminder] ?: defaults.reviewReminder,
+            reviewReminderTime = this[Keys.reviewReminderTime]?.let(::minutesToTime) ?: defaults.reviewReminderTime,
+            reviewReminderSound = this[Keys.reviewReminderSound] ?: defaults.reviewReminderSound,
+            reviewReminderOfferShown = this[Keys.reviewReminderOfferShown] ?: defaults.reviewReminderOfferShown,
         )
     }
 

@@ -45,6 +45,7 @@ import app.planner.R
 import app.planner.common.DateTexts
 import app.planner.common.HabitRecentDays
 import app.planner.common.OverdueTaskRow
+import app.planner.common.ReminderOffer
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
@@ -84,7 +85,11 @@ fun ReviewScreen(
         onBack = onBack,
         onStep = viewModel::showStep,
         onPlan = { onPlan(viewModel.finish()) },
-        summaryActions = SummaryActions(onToggleHabit = viewModel::toggleHabit, onOpenDiaryDay = onOpenDiaryDay),
+        summaryActions = SummaryActions(
+            onToggleHabit = viewModel::toggleHabit,
+            onOpenDiaryDay = onOpenDiaryDay,
+            onReminderOffer = viewModel::answerReminderOffer,
+        ),
         cleanupActions = CleanupActions(
             onComplete = viewModel::complete,
             onReturnToList = viewModel::returnToList,
@@ -102,6 +107,7 @@ fun ReviewScreen(
 class SummaryActions(
     val onToggleHabit: (HabitDay) -> Unit = {},
     val onOpenDiaryDay: (LocalDate) -> Unit = {},
+    val onReminderOffer: (on: Boolean) -> Unit = {},
 )
 
 /** Что можно сделать на шаге «Разбор»: с задачами — «Сделано», «В список», «Удалить»; с целями — шаг или «Не сейчас». */
@@ -167,6 +173,10 @@ fun ReviewContent(
                             )
                         }
                         SummarySections(summary, state, summaryActions)
+                        // Один раз — тихое предложение включить уведомление (WeeklyReview.offerVisible)
+                        state.reminderOffer?.let { time ->
+                            ReminderOffer(stringResource(R.string.review_reminder_offer, DateTexts.time(time)), summaryActions.onReminderOffer)
+                        }
                         // Разбирать нечего — шаг «Разбор» пропускаем сразу, о чём и говорит кнопка
                         NextButton(
                             text = stringResource(if (state.nothingToClean) R.string.review_to_planning else R.string.review_next),

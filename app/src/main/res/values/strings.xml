@@ -571,8 +571,8 @@
     <string name="channel_diary_desc">The question of the day in the evening, if nothing is written yet</string>
     <string name="diary_reminder_setting_hint">If nothing is written that day</string>
     <string name="diary_reminder_offer">Remind you about the diary at %1$s? Only on days when nothing is written. The time can be changed in Settings.</string>
-    <string name="diary_reminder_on">Remind me</string>
-    <string name="diary_reminder_no">No, thanks</string>
+    <string name="reminder_offer_on">Remind me</string>
+    <string name="reminder_offer_no">No, thanks</string>
 
     <!-- Diary: lock -->
     <string name="diary_lock_title">Lock the diary</string>
@@ -612,4 +612,7 @@
     <string name="review_skip">Skip</string>
     <string name="review_card">Review the week?</string>
     <string name="review_card_open">Review</string>
+    <string name="channel_review_desc">“Review the week?” on the last day of the week, if you haven’t yet</string>
+    <string name="review_reminder_setting_hint">On the last day of the week, if you haven’t reviewed it yet</string>
+    <string name="review_reminder_offer">Remind you to review the week on its last day at %1$s? Only if you haven’t done it yet. The time can be changed in Settings.</string>
 </resources>

@@ -18,12 +18,16 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.planner.common.DateTexts
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.ThemeMode
+import app.planner.core.domain.review.WeeklyReview
+import app.planner.navigation.OpenTarget
 import app.planner.navigation.PlannerApp
 import app.planner.navigation.Tab
 import app.planner.security.DiaryLock
 import dagger.hilt.android.AndroidEntryPoint
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -43,10 +47,11 @@ class MainActivity : FragmentActivity() {
     companion object {
         /**
          * Открыть не «Сегодня», а другое место: уведомление кладёт это «дополнение» (extra) в Intent,
-         * с которым запускает приложение (см. ReminderNotifications.openApp). Значение — куда: [OPEN_DIARY].
+         * с которым запускает приложение (см. ReminderNotifications.openApp). Значение — куда: [OPEN_DIARY], [OPEN_REVIEW].
          */
         const val EXTRA_OPEN = "planner.open"
         const val OPEN_DIARY = "diary"
+        const val OPEN_REVIEW = "review"
 
         /** Действие такого Intent — чтобы Android не путал его с обычным «открыть приложение». */
         const val ACTION_OPEN = "app.planner.action.OPEN"
@@ -126,8 +131,8 @@ class MainActivity : FragmentActivity() {
 
             // Окно «Точное время» — один раз, после первого напоминания
             val showExactAlarmOffer by viewModel.showExactAlarmOffer.collectAsStateWithLifecycle()
-            // Какую вкладку открыть (из уведомления); null — никакую
-            val tabToOpen by viewModel.tabToOpen.collectAsStateWithLifecycle()
+            // Куда перейти (из уведомления); null — никуда
+            val toOpen by viewModel.toOpen.collectAsStateWithLifecycle()
 
             PlannerTheme(
                 mode = current.themeMode,
@@ -142,8 +147,8 @@ class MainActivity : FragmentActivity() {
                     onReminderAnswer = viewModel::answerReminder,
                     showExactAlarmOffer = showExactAlarmOffer,
                     onExactAlarmOfferClosed = viewModel::closeExactAlarmOffer,
-                    tabToOpen = tabToOpen,
-                    onTabOpened = viewModel::tabOpened,
+                    toOpen = toOpen,
+                    onOpened = viewModel::opened,
                     diaryLockOn = current.diaryLock,
                 )
             }
@@ -183,10 +188,16 @@ class MainActivity : FragmentActivity() {
         handleOpen(intent)
     }
 
-    /** Если в [intent] есть «открыть дневник» ([EXTRA_OPEN]) — попросить навигацию перейти на вкладку. */
+    /** Если в [intent] есть «открыть …» ([EXTRA_OPEN]) — попросить навигацию туда перейти. */
     private fun handleOpen(intent: Intent?) {
         when (intent?.getStringExtra(EXTRA_OPEN)) {
-            OPEN_DIARY -> viewModel.openTab(Tab.DIARY)
+            OPEN_DIARY -> viewModel.open(OpenTarget.TabHome(Tab.DIARY))
+            // Какую неделю подводить, считаем в момент нажатия: уведомление пришло в воскресенье вечером,
+            // а открыли в понедельник утром — это всё ещё обзор прошедшей недели (WeeklyReview.weekFor)
+            OPEN_REVIEW -> {
+                val today = LocalDate.now()
+                viewModel.open(OpenTarget.Review(WeeklyReview.weekFor(today, DateTexts.startOfWeek(today))))
+            }
         }
     }
 }

@@ -116,8 +116,21 @@ class ReminderScheduler @Inject constructor(
     }
 
     /**
-     * Будильник «раз в день» — вечерней сводки или дневника ([action]). Такой будильник один
-     * на всё приложение, поэтому номер у обоих 0, а различает их действие.
+     * Будильник «Подвести неделю?» — на [at] (ближайший последний день недели). Один на всё приложение,
+     * как у сводки и дневника; различает его действие (ACTION_REVIEW_REMINDER).
+     */
+    fun scheduleReview(at: LocalDateTime) {
+        dailyPendingIntent(ReminderReceiver.ACTION_REVIEW_REMINDER, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
+    }
+
+    /** Снять будильник обзора — уведомление выключили в настройках. */
+    fun cancelReview() {
+        cancelAlarm(dailyPendingIntent(ReminderReceiver.ACTION_REVIEW_REMINDER, PendingIntent.FLAG_NO_CREATE))
+    }
+
+    /**
+     * Будильник, который один на всё приложение, — сводки, дневника или обзора ([action]).
+     * Поэтому номер у всех 0, а различает их действие.
      */
     private fun dailyPendingIntent(action: String, flags: Int): PendingIntent? =
         ReminderReceiver.pendingIntent(context, 0, action, flags)

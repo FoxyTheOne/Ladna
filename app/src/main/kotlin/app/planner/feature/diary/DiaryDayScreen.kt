@@ -63,7 +63,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
 import app.planner.common.DateTexts
-import app.planner.common.rememberNotificationAccess
+import app.planner.common.ReminderOffer
 import app.planner.common.fitsOnOneLine
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.PaperChip
@@ -214,7 +214,9 @@ fun DiaryDayContent(
 
         DoneSection(done)
 
-        reminderOffer?.let { time -> ReminderOffer(time, onReminderOffer) }
+        reminderOffer?.let { time ->
+            ReminderOffer(stringResource(R.string.diary_reminder_offer, DateTexts.time(time)), onReminderOffer)
+        }
     }
 }
 
@@ -567,36 +569,6 @@ private fun DoneSection(done: DoneOfDay) {
             (done.habits + done.tasks).forEach { title ->
                 Text(title, color = muted, style = MaterialTheme.typography.bodyMedium)
             }
-        }
-    }
-}
-
-/**
- * Тихое предложение внизу страницы: «Напоминать о дневнике в 21:00? Только в те дни, когда ничего
- * не записано…» и две кнопки — «Напоминать» и «Не надо». Появляется один раз, с третьей записи
- * (DiaryReminder.offerVisible); после любого ответа исчезает навсегда, дальше — только в настройках.
- *
- * «Напоминать» сперва спрашивает разрешение на уведомления (Android 13+, см. NotificationAccess) —
- * сейчас понятно, зачем оно, — а потом включает напоминание, что бы ни ответили: выключенные уведомления
- * видно в настройках, и там же их можно включить.
- *
- * Кнопки — в FlowRow: с крупным шрифтом вторая переносится на новую строку, а не обрезается.
- */
-@Composable
-private fun ReminderOffer(time: LocalTime, onAnswer: (on: Boolean) -> Unit) {
-    val notifications = rememberNotificationAccess()
-    DashedRule(Modifier.padding(top = 16.dp, bottom = 8.dp))
-    Text(
-        stringResource(R.string.diary_reminder_offer, DateTexts.time(time)),
-        color = PlannerTheme.paper.inkMuted,
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    FlowRow {
-        TextButton(onClick = { notifications.requestIfNeeded { onAnswer(true) } }) {
-            Text(stringResource(R.string.diary_reminder_on))
-        }
-        TextButton(onClick = { onAnswer(false) }) {
-            Text(stringResource(R.string.diary_reminder_no))
         }
     }
 }

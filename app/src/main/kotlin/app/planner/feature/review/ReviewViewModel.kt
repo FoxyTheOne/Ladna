@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalTime
 import javax.inject.Inject
 
 /**
@@ -50,6 +51,8 @@ enum class ReviewStep { SUMMARY, CLEANUP }
  * @param step какой шаг на экране.
  * @param overdue незавершённые задачи для разбора — те же, что в лотке планирования (Overdue.isOverdue).
  * @param staleGoals цели, где давно не было шагов (WeeklyReview.staleGoals), без закрытых «Не сейчас».
+ * @param reminderOffer время уведомления, если внизу итогов предложить его включить (WeeklyReview.offerVisible);
+ *   null — не предлагаем.
  */
 data class ReviewUiState(
     val weekStart: LocalDate,
@@ -59,6 +62,7 @@ data class ReviewUiState(
     val step: ReviewStep = ReviewStep.SUMMARY,
     val overdue: List<Task> = emptyList(),
     val staleGoals: List<Goal> = emptyList(),
+    val reminderOffer: LocalTime? = null,
 ) {
     /** Разбирать нечего — шаг «Разбор» пропускаем. */
     val nothingToClean: Boolean get() = overdue.isEmpty() && staleGoals.isEmpty()
@@ -101,8 +105,11 @@ class ReviewViewModel @Inject constructor(
 
     private val goalsSource = combine(goals.observeGoals(), tasks.observeAllGoalSteps()) { all, steps -> all to steps }
 
-    // Дневник закрыт — так же, как решает DiaryLockGate: блокировка включена, а отпечатком не открывали
-    private val diaryHidden = combine(settings.settings, diaryLock.unlocked) { s, unlocked -> s.diaryLock && !unlocked }
+    // Из настроек — две вещи: закрыт ли дневник (так же, как решает DiaryLockGate: блокировка включена,
+    // а отпечатком не открывали) и предлагать ли уведомление (тогда — в какое время)
+    private val settingsSource = combine(settings.settings, diaryLock.unlocked) { s, unlocked ->
+        (s.diaryLock && !unlocked) to s.reviewReminderTime.takeIf { WeeklyReview.offerVisible(s) }
+    }
 
     // Незавершённое на сегодня. flatMapLatest: наступил новый день — переподписываемся с новой датой
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -118,14 +125,15 @@ class ReviewViewModel @Inject constructor(
         tasks.observeDoneBetween(WeeklyReview.doneFrom(weekStart, zone), WeeklyReview.doneUntil(weekStart, zone)),
         goalsSource,
         diary.observeEntries(),
-        diaryHidden,
-    ) { (rules, marks), done, (allGoals, steps), entries, hidden ->
+        settingsSource,
+    ) { (rules, marks), done, (allGoals, steps), entries, (hidden, offer) ->
         val today = todayClock.today()
         val since = todayClock.clock.instant().minus(Duration.ofDays(WeeklyReview.STALE_GOAL_DAYS))
         initial.copy(
             today = today,
             summary = WeeklyReview.summary(weekStart, rules, marks, done, allGoals, steps, entries, zone),
             diaryHidden = hidden,
+            reminderOffer = offer,
             staleGoals = WeeklyReview.staleGoals(allGoals, steps, today, since),
         )
     }
@@ -168,6 +176,11 @@ class ReviewViewModel @Inject constructor(
             settings.update { it.copy(reviewHandledWeek = WeeklyReview.handled(it.reviewHandledWeek, weekStart)) }
         }
         return weekStart.plusWeeks(1)
+    }
+
+    /** Ответ на предложение внизу итогов: true — «Напоминать», false — «Не надо». Больше не предлагаем. */
+    fun answerReminderOffer(on: Boolean) = viewModelScope.launch {
+        settings.update { it.copy(reviewReminder = it.reviewReminder || on, reviewReminderOfferShown = true) }
     }
 
     /** «Не сейчас» у цели без шагов: до конца этого обзора больше не спрашиваем. */

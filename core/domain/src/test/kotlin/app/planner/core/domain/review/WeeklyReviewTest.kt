@@ -3,6 +3,7 @@ package app.planner.core.domain.review
 import app.planner.core.domain.model.DiaryEntry
 import app.planner.core.domain.model.Goal
 import app.planner.core.domain.model.Mood
+import app.planner.core.domain.model.PlannerSettings
 import app.planner.core.domain.model.RecurrenceRule
 import app.planner.core.domain.model.Repeat
 import app.planner.core.domain.model.Task
@@ -12,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -49,6 +51,37 @@ class WeeklyReviewTest {
         assertFalse(WeeklyReview.cardVisible(sunday.plusDays(1), sunday.plusDays(1), handledWeek = monday))
         // А в следующее воскресенье — снова есть
         assertTrue(WeeklyReview.cardVisible(sunday.plusWeeks(1), monday.plusWeeks(1), handledWeek = monday))
+    }
+
+    // --- Уведомление ---
+
+    private val six = LocalTime.of(18, 0)
+
+    @Test
+    fun `уведомление — в ближайший последний день недели`() {
+        // Среда — в это воскресенье; воскресенье днём — сегодня; воскресенье после шести — через неделю
+        assertEquals(sunday.atTime(six), WeeklyReview.reminderAt(monday.plusDays(2).atTime(9, 0), six, DayOfWeek.MONDAY))
+        assertEquals(sunday.atTime(six), WeeklyReview.reminderAt(sunday.atTime(12, 0), six, DayOfWeek.MONDAY))
+        assertEquals(sunday.plusWeeks(1).atTime(six), WeeklyReview.reminderAt(sunday.atTime(18, 0), six, DayOfWeek.MONDAY))
+        // Неделя с воскресенья — последний день суббота
+        assertEquals(sunday.minusDays(1).atTime(six), WeeklyReview.reminderAt(monday.atTime(9, 0), six, DayOfWeek.SUNDAY))
+    }
+
+    @Test
+    fun `уведомление — только в последний день и если неделю не подвели`() {
+        assertTrue(WeeklyReview.remindToday(sunday, monday, handledWeek = null))
+        assertTrue(WeeklyReview.remindToday(sunday, monday, handledWeek = monday.minusWeeks(1)))
+        assertFalse(WeeklyReview.remindToday(sunday, monday, handledWeek = monday)) // подвела днём
+        assertFalse(WeeklyReview.remindToday(monday.plusDays(4), monday, handledWeek = null))
+        // В первый день следующей недели уведомления нет — только карточка на «Сегодня»
+        assertFalse(WeeklyReview.remindToday(sunday.plusDays(1), sunday.plusDays(1), handledWeek = null))
+    }
+
+    @Test
+    fun `предложение включить уведомление — один раз`() {
+        assertTrue(WeeklyReview.offerVisible(PlannerSettings()))
+        assertFalse(WeeklyReview.offerVisible(PlannerSettings(reviewReminderOfferShown = true)))
+        assertFalse(WeeklyReview.offerVisible(PlannerSettings(reviewReminder = true)))
     }
 
     @Test

@@ -142,3 +142,17 @@ object Routes {
 //4. Мы достаём число: LocalDate.ofEpochDay(20720) → 24 сентября 2026, и передаём его в DayScreen.
 //
 //С экраном списка "list/{listId}" всё так же, только id списка достаёт уже ViewModel через SavedStateHandle.
+/**
+ * Куда перейти, когда приложение открыли из уведомления. Путь такой: MainActivity достаёт просьбу
+ * из Intent → MainViewModel держит её, пока навигация не готова → PlannerApp переходит.
+ *
+ * sealed interface — «закрытый» набор вариантов: других, кроме перечисленных здесь, не бывает,
+ * поэтому `when` по нему Kotlin проверяет на полноту (забыли вариант — ошибка при сборке).
+ */
+sealed interface OpenTarget {
+    /** Первый экран вкладки — например, «Дневник» из напоминания о дневнике. */
+    data class TabHome(val tab: Tab) : OpenTarget
+
+    /** Обзор недели [weekStart] — из уведомления «Подвести неделю?». */
+    data class Review(val weekStart: LocalDate) : OpenTarget
+}

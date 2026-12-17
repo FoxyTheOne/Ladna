@@ -4,14 +4,19 @@ import app.planner.core.domain.diary.DiaryDone
 import app.planner.core.domain.model.DiaryEntry
 import app.planner.core.domain.model.Goal
 import app.planner.core.domain.model.Mood
+import app.planner.core.domain.model.PlannerSettings
 import app.planner.core.domain.model.RecurrenceRule
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.model.TaskStatus
 import app.planner.core.domain.recurrence.HabitDay
 import app.planner.core.domain.recurrence.RecentDay
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 
 /**
  * Привычка в итогах недели: 7 кружков, по одному на день (без «5 из 7» — см. [WeekSummary]).
@@ -93,6 +98,32 @@ object WeeklyReview {
      */
     fun handled(handledWeek: LocalDate?, week: LocalDate): LocalDate =
         if (handledWeek != null && handledWeek > week) handledWeek else week
+
+    /**
+     * Когда прозвонить уведомлению «Подвести неделю?»: ближайший последний день недели в [time]
+     * (сегодня, если сегодня последний день и время ещё не прошло). [firstDayOfWeek] — с какого дня
+     * начинается неделя (по языку телефона): последний — день перед ним.
+     */
+    fun reminderAt(now: LocalDateTime, time: LocalTime, firstDayOfWeek: DayOfWeek): LocalDateTime {
+        val lastDay = firstDayOfWeek.minus(1)
+        var date = now.toLocalDate().with(TemporalAdjusters.nextOrSame(lastDay))
+        if (date.atTime(time) <= now) date = date.plusWeeks(1)
+        return date.atTime(time)
+    }
+
+    /**
+     * Показать ли уведомление сейчас, в день [today]: это последний день недели, и её ещё не подвели
+     * и не закрыли карточку ([handledWeek]). Подвела днём — вечером уведомление не придёт.
+     */
+    fun remindToday(today: LocalDate, thisWeekStart: LocalDate, handledWeek: LocalDate?): Boolean =
+        today == thisWeekStart.plusDays(6) && (handledWeek == null || handledWeek < thisWeekStart)
+
+    /**
+     * Предложить ли внизу итогов «Напоминать об обзоре?»: уведомление не включено и ещё ни разу
+     * не предлагали. Ответили «Напоминать» или «Не надо» — больше не появится.
+     */
+    fun offerVisible(settings: PlannerSettings): Boolean =
+        !settings.reviewReminder && !settings.reviewReminderOfferShown
 
     /**
      * С какого момента считать дела недели [weekStart] сделанными — как в дневнике, с пяти утра

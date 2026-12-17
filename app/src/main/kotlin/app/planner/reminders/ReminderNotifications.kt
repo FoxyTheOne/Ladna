@@ -13,6 +13,7 @@ import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import app.planner.MainActivity
 import app.planner.R
 import app.planner.common.DateTexts
@@ -48,7 +49,8 @@ import javax.inject.Singleton
  * - [CHANNEL_HABITS] «Привычки» — звучат, но не всплывают: привычка — мягкий повод, а не срочное дело.
  * - [CHANNEL_MEDICATIONS] «Лекарства» — звучат и всплывают: приём важно не пропустить.
  * И ещё [CHANNEL_SUMMARY] «Вечерняя сводка» ([showEveningSummary]) — не напоминание, а взгляд на завтра,
- * и [CHANNEL_DIARY] «Дневник» ([showDiary]) — вечерний вопрос дня.
+ * [CHANNEL_DIARY] «Дневник» ([showDiary]) — вечерний вопрос дня, и [CHANNEL_REVIEW] «Обзор недели»
+ * ([showReview]) — «Подвести неделю?» в последний день недели.
  *
  * ЗВУК. У канала звук задаётся один раз, при создании, — дальше его меняет только человек
  * в настройках Android. А там на каждом телефоне всё по-своему: на Xiaomi, например, выключить
@@ -103,6 +105,12 @@ class ReminderNotifications @Inject constructor(
 
         /** Метка уведомления дневника — оно одно, номер 0 (метка отличает его от сводки и пробного). */
         private const val TAG_DIARY = "diary"
+
+        /** Канал уведомления «Подвести неделю?». Как сводка и дневник, не входит в [REMINDER_CHANNELS]. */
+        const val CHANNEL_REVIEW = "weekly_review"
+
+        /** Метка уведомления обзора — оно одно, номер 0. */
+        private const val TAG_REVIEW = "review"
 
         /** Номер пробного уведомления. У задач номера с 1, поэтому 0 ни с одной не совпадёт. */
         const val TEST_NOTIFICATION_ID = 0
@@ -159,8 +167,14 @@ class ReminderNotifications @Inject constructor(
             // DEFAULT — как сводка: может звучать (если так выбрано), но не всплывает поверх экрана
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply { description = context.getString(R.string.channel_diary_desc) }
+        val review = NotificationChannel(
+            CHANNEL_REVIEW,
+            context.getString(R.string.review_title),
+            // DEFAULT — как дневник: может звучать (если так выбрано), но не всплывает поверх экрана
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply { description = context.getString(R.string.channel_review_desc) }
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannels(listOf(tasks, habits, medications, summary, diary))
+        manager.createNotificationChannels(listOf(tasks, habits, medications, summary, diary, review))
         // Нет такого канала — Android просто ничего не сделает, поэтому удалять можно при каждом запуске
         manager.deleteNotificationChannel(OLD_CHANNEL_HABITS)
     }
@@ -355,6 +369,27 @@ class ReminderNotifications @Inject constructor(
     /** Убрать уведомление дневника — напоминание выключили или в дневник уже написали. */
     fun dismissDiary() = NotificationManagerCompat.from(context).cancel(TAG_DIARY, 0)
 
+    /**
+     * «Подвести неделю?» — заголовок «Обзор недели», ниже вопрос и даты недели ([weekStart]).
+     * Тап открывает сам обзор этой недели. Звук — как выбрано в настройках (по умолчанию тихо).
+     */
+    suspend fun showReview(weekStart: LocalDate) {
+        val text = context.getString(R.string.review_card) + " " + DateTexts.weekRange(weekStart)
+        val notification = builder(
+            CHANNEL_REVIEW,
+            context.getString(R.string.review_title),
+            text,
+            tapId = 0L,
+            sound = settings().reviewReminderSound,
+        )
+            .setContentIntent(openApp(0L, MainActivity.OPEN_REVIEW))
+            .build()
+        post(tag = TAG_REVIEW, id = 0, notification)
+    }
+
+    /** Убрать уведомление обзора — его выключили или неделю уже подвели. */
+    fun dismissReview() = NotificationManagerCompat.from(context).cancel(TAG_REVIEW, 0)
+
     /** Настройки как сейчас — один раз, без подписки (first — «первое значение потока»). */
     private suspend fun settings(): PlannerSettings = settingsRepository.settings.first()
 
@@ -463,10 +498,11 @@ class ReminderNotifications @Inject constructor(
      * Тап по уведомлению — открыть приложение (на экране «Сегодня»). [requestCode] — id задачи,
      * повторения или лекарства: у Android номер «намерения», а куда вести, у всех одно и то же.
      *
-     * [open] — открыть не «Сегодня», а другое место (пока только [MainActivity.OPEN_DIARY]).
+     * [open] — открыть не «Сегодня», а другое место ([MainActivity.OPEN_DIARY], [MainActivity.OPEN_REVIEW]).
      * Его кладём в Intent «дополнением» (extra), а MainActivity достаёт его оттуда. Android сравнивает
-     * «намерения» без дополнений, поэтому дневнику нужно своё действие (setAction): иначе с тем же
-     * номером 0 его «намерение» заменило бы «намерение» сводки — и сводка тоже открывала бы дневник.
+     * «намерения» без дополнений, поэтому каждому месту нужен свой «адрес»: действие (setAction) отличает
+     * их от сводки, а data («planner://open/review») — дневник от обзора. Иначе с тем же номером 0
+     * одно «намерение» заменило бы другое — и уведомление о дневнике открывало бы обзор.
      */
     private fun openApp(requestCode: Long, open: String? = null): PendingIntent =
         PendingIntent.getActivity(
@@ -477,6 +513,7 @@ class ReminderNotifications @Inject constructor(
                 .apply {
                     if (open != null) {
                         action = MainActivity.ACTION_OPEN
+                        data = "planner://open/$open".toUri()
                         putExtra(MainActivity.EXTRA_OPEN, open)
                     }
                 },

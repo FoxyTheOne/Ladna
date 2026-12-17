@@ -595,8 +595,8 @@
     <string name="channel_diary_desc">Вопрос дня вечером, если в дневнике ещё ничего не записано</string>
     <string name="diary_reminder_setting_hint">Если в этот день ещё ничего не записано</string>
     <string name="diary_reminder_offer">Напоминать о дневнике в %1$s? Только в те дни, когда ничего не записано. Время можно поменять в настройках.</string>
-    <string name="diary_reminder_on">Напоминать</string>
-    <string name="diary_reminder_no">Не надо</string>
+    <string name="reminder_offer_on">Напоминать</string>
+    <string name="reminder_offer_no">Не надо</string>
 
     <!-- Дневник: блокировка -->
     <string name="diary_lock_title">Закрывать дневник</string>
@@ -636,4 +636,7 @@
     <string name="review_skip">Пропустить</string>
     <string name="review_card">Подвести неделю?</string>
     <string name="review_card_open">Подвести</string>
+    <string name="channel_review_desc">«Подвести неделю?» в последний день недели, если её ещё не подвели</string>
+    <string name="review_reminder_setting_hint">В последний день недели, если её ещё не подвели</string>
+    <string name="review_reminder_offer">Напоминать об обзоре в последний день недели в %1$s? Только если неделю ещё не подвели. Время можно поменять в настройках.</string>
 </resources>

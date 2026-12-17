@@ -28,6 +28,7 @@ private fun SettingsPreview() {
                 medications = ChannelState.SOUND,
                 summary = ChannelState.SOUND,
                 diary = ChannelState.SOUND,
+                review = ChannelState.SOUND,
             ),
             contentPadding = PaddingValues(),
             onBack = {},

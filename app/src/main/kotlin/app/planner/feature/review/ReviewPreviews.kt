@@ -15,12 +15,13 @@ import app.planner.core.domain.review.GoalWeek
 import app.planner.core.domain.review.HabitWeek
 import app.planner.core.domain.review.WeekSummary
 import app.planner.preview.SampleData
+import java.time.LocalTime
 
 /*
  * Превью обзора недели. Откройте файл в Android Studio и включите вид «Split».
  */
 
-/** Воскресенье: неделя с делами, двумя привычками, шагом цели и записями дневника. */
+/** Воскресенье: неделя с делами, двумя привычками, шагом цели, записями дневника и предложением уведомления. */
 @PlannerScreenPreviews
 @Composable
 private fun ReviewPreview() {
@@ -47,7 +48,8 @@ private fun ReviewPreview() {
     )
     PlannerTheme {
         ReviewContent(
-            state = ReviewUiState(weekStart = weekStart, today = sunday, summary = summary),
+            // Внизу — тихое предложение включить уведомление (первый обзор)
+            state = ReviewUiState(weekStart = weekStart, today = sunday, summary = summary, reminderOffer = LocalTime.of(18, 0)),
             contentPadding = PaddingValues(),
             onBack = {},
             onStep = {},

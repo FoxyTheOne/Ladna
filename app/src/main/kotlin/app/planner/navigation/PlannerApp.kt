@@ -91,7 +91,7 @@ import java.time.LocalDate
  * @param onUndo что сделать, когда в Snackbar нажали «Отменить».
  * Кнопка «Показать» (UiMessage.show) переходит прямо здесь: navController есть только у каркаса.
  * @param reminderQuestions вопросы «задачу перенесли — что с напоминанием?»; [onReminderAnswer] — ответ на них.
- * @param tabToOpen на какую вкладку перейти (приложение открыли из уведомления о дневнике); [onTabOpened] — перешли.
+ * @param toOpen куда перейти (приложение открыли из уведомления о дневнике или об обзоре); [onOpened] — перешли.
  * @param diaryLockOn включена блокировка дневника — тогда, пока открыт дневник, он не виден в списке недавних приложений.
  */
 @Composable
@@ -102,8 +102,8 @@ fun PlannerApp(
     onReminderAnswer: (taskId: Long, reminder: Reminder?) -> Unit,
     showExactAlarmOffer: Boolean,
     onExactAlarmOfferClosed: () -> Unit,
-    tabToOpen: Tab? = null,
-    onTabOpened: () -> Unit = {},
+    toOpen: OpenTarget? = null,
+    onOpened: () -> Unit = {},
     diaryLockOn: Boolean = false,
 ) {
     // rememberNavController создаёт «пульт» навигации один раз и помнит его между перерисовками
@@ -167,13 +167,20 @@ fun PlannerApp(
         PlannerNavHost(navController = navController, padding = padding)
     }
 
-    // Открыли из уведомления о дневнике — перейти на вкладку «Дневник», на сегодняшнюю страницу.
-    // Как переход по вкладке, только без restoreState: даже если в дневнике была открыта лента,
-    // уведомление ведёт к вопросу дня. Перешли — сообщаем, что просьба выполнена (иначе она осталась бы висеть)
-    LaunchedEffect(tabToOpen) {
-        val tab = tabToOpen ?: return@LaunchedEffect
-        navController.openTab(tab, restore = false)
-        onTabOpened()
+    // Открыли из уведомления — перейти, куда оно ведёт. Перешли — сообщаем, что просьба выполнена
+    // (иначе она осталась бы висеть)
+    LaunchedEffect(toOpen) {
+        when (val target = toOpen ?: return@LaunchedEffect) {
+            // О дневнике — на вкладку «Дневник», к сегодняшней странице. Как переход по вкладке, только без
+            // restoreState: даже если в дневнике была открыта лента, уведомление ведёт к вопросу дня
+            is OpenTarget.TabHome -> navController.openTab(target.tab, restore = false)
+            // Об обзоре — обзор поверх «Сегодня»: «Назад» из него вернёт на «Сегодня»
+            is OpenTarget.Review -> {
+                navController.openTab(Tab.TODAY, restore = false)
+                navController.navigate(Routes.review(target.weekStart))
+            }
+        }
+        onOpened()
     }
 }
 

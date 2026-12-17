@@ -3,6 +3,7 @@ package app.planner.reminders
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
+import app.planner.common.DateTexts
 import app.planner.core.domain.diary.DiaryReminder
 import app.planner.core.domain.medication.DoseKey
 import app.planner.core.domain.model.DoseTaken
@@ -17,6 +18,7 @@ import app.planner.core.domain.repository.IMedicationRepository
 import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskRepository
+import app.planner.core.domain.review.WeeklyReview
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -293,6 +295,19 @@ class ReminderSync @Inject constructor(
             scheduler.cancelDiary()
             notifications.dismissDiary()
         }
+
+        // --- Обзор недели: один будильник, на ближайший последний день недели. Подвели ли неделю —
+        // проверит ReminderReceiver в момент звонка. Уведомление в шторке живёт, пока на «Сегодня» видна
+        // карточка «Подвести неделю?» (тот же вопрос): подвели, закрыли карточку, наступил вторник
+        // или уведомление выключили — убираем ---
+        val today = now.toLocalDate()
+        if (settings.reviewReminder) {
+            scheduler.scheduleReview(WeeklyReview.reminderAt(now, settings.reviewReminderTime, DateTexts.firstDayOfWeek()))
+        } else {
+            scheduler.cancelReview()
+        }
+        val cardVisible = WeeklyReview.cardVisible(today, DateTexts.startOfWeek(today), settings.reviewHandledWeek)
+        if (!settings.reviewReminder || !cardVisible) notifications.dismissReview()
 
         // Уведомления в шторке — только о том, о чём ещё есть смысл напоминать. Отметили задачу
         // или день повторения в приложении, удалили, вернули в список — его уведомление уходит само.

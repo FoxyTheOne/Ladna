@@ -596,8 +596,8 @@
     <string name="channel_diary_desc">Пытанне дня ўвечары, калі ў дзённіку яшчэ нічога не запісана</string>
     <string name="diary_reminder_setting_hint">Калі ў гэты дзень яшчэ нічога не запісана</string>
     <string name="diary_reminder_offer">Нагадваць пра дзённік у %1$s? Толькі ў тыя дні, калі нічога не запісана. Час можна змяніць у наладах.</string>
-    <string name="diary_reminder_on">Нагадваць</string>
-    <string name="diary_reminder_no">Не трэба</string>
+    <string name="reminder_offer_on">Нагадваць</string>
+    <string name="reminder_offer_no">Не трэба</string>
 
     <!-- Дзённік: блакіроўка -->
     <string name="diary_lock_title">Закрываць дзённік</string>
@@ -637,4 +637,7 @@
     <string name="review_skip">Прапусціць</string>
     <string name="review_card">Падвесці тыдзень?</string>
     <string name="review_card_open">Падвесці</string>
+    <string name="channel_review_desc">«Падвесці тыдзень?» у апошні дзень тыдня, калі яго яшчэ не падвялі</string>
+    <string name="review_reminder_setting_hint">У апошні дзень тыдня, калі яго яшчэ не падвялі</string>
+    <string name="review_reminder_offer">Нагадваць пра агляд у апошні дзень тыдня ў %1$s? Толькі калі тыдзень яшчэ не падвялі. Час можна змяніць у наладах.</string>
 </resources>
