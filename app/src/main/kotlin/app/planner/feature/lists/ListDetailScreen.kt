@@ -145,6 +145,10 @@ fun ListDetailScreen(
             },
             withReminder = true,
             initialReminder = task.reminder,
+            // «В список» — только если день уже есть (без дня задача и так в списке)
+            onReturnToList = if (task.isScheduled && task.canReturnToList) ({
+                viewModel.returnToList(task); scheduling = null
+            }) else null,
         )
     }
     editingList?.let { l ->

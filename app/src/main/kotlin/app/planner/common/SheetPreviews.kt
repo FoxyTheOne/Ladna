@@ -38,7 +38,7 @@ private fun SheetSurface(content: @Composable () -> Unit) {
     }
 }
 
-/** «Запланировать»: выбрано «Завтра», утро. */
+/** «Запланировать»: выбрано «Завтра», утро. День уже есть — в ряду дней и «В список». */
 @PlannerPreviews
 @Composable
 private fun ScheduleSheetPreview() = SheetSurface {
@@ -48,6 +48,7 @@ private fun ScheduleSheetPreview() = SheetSurface {
         onConfirm = { _, _ -> },
         withReminder = true,
         initialReminder = Reminder.AtTime(LocalTime.of(9, 0)),
+        onReturnToList = {},
     )
 }
 

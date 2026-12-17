@@ -40,6 +40,8 @@ import java.time.LocalTime
  * @param value что показать в строке (день словами); null — дня нет, строка-действие.
  * @param date выбранный день — от него «следующая неделя» берёт день недели и с него открывается календарь.
  * @param onClear ✕ — убрать день; null — крестика нет (у повторения без даты «С сегодня» — подсказка, а не выбор).
+ * @param clearLabel вместо ✕ — слова «В список» (у шага цели «В цель»): по крестику было непонятно,
+ *   что задача без дня вернётся в свой список. null — обычный ✕ (у повторения: без дня оно начинается сегодня).
  */
 @Composable
 fun DayRow(
@@ -49,6 +51,7 @@ fun DayRow(
     onPick: (LocalDate) -> Unit,
     onClear: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    clearLabel: String? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
@@ -61,6 +64,7 @@ fun DayRow(
             onClick = { menuOpen = true },
             onClear = onClear,
             clearDescription = stringResource(R.string.cd_clear_date),
+            clearLabel = clearLabel,
         )
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             listOf(

@@ -257,6 +257,7 @@ class TodayViewModel @Inject constructor(
     fun schedule(task: Task, slot: Slot, reminder: Reminder? = task.reminder) =
         viewModelScope.launch { commands.schedule(task, slot, reminder) }
 
+    /** «В список» — из «Незавершённого» и из окна «Запланировать»: у задачи больше нет дня. Внизу — «Отменить». */
     fun returnToList(task: Task) = viewModelScope.launch { commands.returnToList(task) }
 
     /** «Готово» в разборе незавершённого — перенести на сегодня и отметить (TaskCommands.completeOverdue). */

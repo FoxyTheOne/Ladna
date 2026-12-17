@@ -235,6 +235,11 @@ fun TodayScreen(
                 ?.let { rule ->
                     { scheduling = null; editing = EditorTarget.forRule(rule, state.today) }
                 },
+            // «В список» (у шага цели — «В цель») — только если день уже есть и он не от повторения
+            onReturnToList = if (task.isScheduled && task.canReturnToList) ({
+                viewModel.returnToList(task); scheduling = null
+            }) else null,
+            goalStep = task.isGoalStep,
         )
     }
     if (showOverdue) {

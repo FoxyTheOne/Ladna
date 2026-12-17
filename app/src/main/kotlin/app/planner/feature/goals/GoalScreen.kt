@@ -224,6 +224,11 @@ fun GoalScreen(
             },
             withReminder = true,
             initialReminder = step.reminder,
+            // «В цель» — только если день уже есть (без дня шаг и так просто в цели)
+            onReturnToList = if (step.isScheduled) ({
+                viewModel.returnToGoal(step); scheduling = null
+            }) else null,
+            goalStep = true,
         )
     }
     if (addingStage) {

@@ -530,6 +530,13 @@ fun TaskEditorSheetBody(
                 if (repeat is Repeat.Yearly) repeat = Repeat.Yearly(MonthDay.from(today))
             }) else null,
             modifier = Modifier.padding(top = 12.dp),
+            // У задачи без повторения «убрать день» = «вернуть в список» — так и пишем вместо ✕
+            // (по крестику этого было не понять). У повторения ✕ значит «начать с сегодня» — остаётся крестик
+            clearLabel = if (repeat == null && initial.canReturnToList) {
+                stringResource(if (initial.isGoalStep) R.string.action_to_goal else R.string.action_to_list)
+            } else {
+                null
+            },
         )
         // Время — когда есть день. У повторения день есть всегда: без даты оно начинается сегодня
         if (current != null || repeat != null) {
@@ -721,6 +728,8 @@ fun TaskEditorSheetBody(
  * - Выбрано: значение обычным цветом и ✕ справа, чтобы убрать выбор, не открывая шторку.
  *
  * @param onClear null — крестика нет (убирать нечего).
+ * @param clearLabel вместо крестика — слова, когда по ✕ непонятно, что будет. Так у дня задачи:
+ *   «В список» — убрать день, и задача вернётся в свой список. null — обычный крестик.
  */
 @Composable
 fun EditorActionRow(
@@ -731,6 +740,7 @@ fun EditorActionRow(
     onClear: (() -> Unit)?,
     clearDescription: String,
     modifier: Modifier = Modifier,
+    clearLabel: String? = null,
 ) {
     val paper = PlannerTheme.paper
     val accent = MaterialTheme.colorScheme.primary
@@ -751,7 +761,11 @@ fun EditorActionRow(
                 .weight(1f),
         )
         if (value != null && onClear != null) {
-            IconButton(onClick = onClear) { Icon(Icons.Outlined.Close, clearDescription) }
+            if (clearLabel != null) {
+                TextButton(onClick = onClear) { Text(clearLabel) }
+            } else {
+                IconButton(onClick = onClear) { Icon(Icons.Outlined.Close, clearDescription) }
+            }
         }
     }
 }

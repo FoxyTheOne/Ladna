@@ -64,4 +64,13 @@ class OverdueTest {
         assertNull(returned.listId)
         assertEquals(3L, returned.goalId)
     }
+
+    @Test
+    fun `«В список» — у обычной задачи и шага цели, но не у повторения и его дней`() {
+        assertTrue(Task(title = "Документы", date = today).canReturnToList)
+        assertTrue(Task(title = "Купить плитку", date = today, goalId = 3).canReturnToList)
+        // Перенесённый день повторения и черновик правила: их день задаёт правило
+        assertFalse(Task(title = "Полив", date = today, ruleId = 2, occurrenceDate = today.minusDays(1)).canReturnToList)
+        assertFalse(Task(title = "Полив", ruleId = 2).canReturnToList)
+    }
 }

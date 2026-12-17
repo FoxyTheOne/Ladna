@@ -188,6 +188,9 @@ class GoalViewModel @Inject constructor(
     fun schedule(step: Task, slot: Slot, reminder: Reminder? = step.reminder) =
         viewModelScope.launch { commands.schedule(step, slot, reminder) }
 
+    /** «В цель» в окне «Запланировать»: у шага больше нет дня, он снова просто в цели. Внизу — «Отменить». */
+    fun returnToGoal(step: Task) = viewModelScope.launch { commands.returnToList(step) }
+
     fun saveStep(result: EditorResult) = viewModelScope.launch { commands.save(result) }
     fun deleteStep(step: Task) = viewModelScope.launch { commands.delete(step) }
 

@@ -57,6 +57,9 @@ import java.time.LocalTime
  * @param onSkip есть только у дня повторения: кнопка «Пропустить этот раз» внизу.
  * @param onEditAllDays тоже только у дня повторения: под заголовком «Это один день повторения · Всё повторение».
  *   Шторка переносит один день, и без подписи казалось, что поменялось всё повторение.
+ * @param onReturnToList у задачи, у которой уже есть день (Task.canReturnToList): в ряду дней появляется
+ *   ещё один выбор — «В список» ([goalStep] — «В цель»): без дня, обратно в свой список. Выбрали и нажали
+ *   «Готово» — как с любым днём. Его искали именно здесь: «передумала, пусть полежит в списке».
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -69,6 +72,8 @@ fun ScheduleSheet(
     withReminder: Boolean = false,
     initialReminder: Reminder? = null,
     onEditAllDays: (() -> Unit)? = null,
+    onReturnToList: (() -> Unit)? = null,
+    goalStep: Boolean = false,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -82,6 +87,8 @@ fun ScheduleSheet(
             withReminder = withReminder,
             initialReminder = initialReminder,
             onEditAllDays = onEditAllDays,
+            onReturnToList = onReturnToList,
+            goalStep = goalStep,
         )
     }
 }
@@ -101,6 +108,8 @@ fun ScheduleSheetBody(
     withReminder: Boolean = false,
     initialReminder: Reminder? = null,
     onEditAllDays: (() -> Unit)? = null,
+    onReturnToList: (() -> Unit)? = null,
+    goalStep: Boolean = false,
 ) {
     var date by rememberSaveable { mutableStateOf(initial?.date ?: today.plusDays(1)) }
     var part by rememberSaveable { mutableStateOf(initial?.partOfDay) }
@@ -108,6 +117,8 @@ fun ScheduleSheetBody(
     var reminder by rememberSaveable(stateSaver = ReminderSaver) { mutableStateOf(initialReminder) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    // Выбрано «В список»: дня нет — значит, нет и части дня, времени и напоминания, их прячем
+    var noDay by rememberSaveable { mutableStateOf(false) }
 
     val quickDates = listOf(
         R.string.day_today to today,
@@ -115,7 +126,7 @@ fun ScheduleSheetBody(
         R.string.day_weekend to DateTexts.nearestWeekend(today),
         R.string.day_next_week to DateTexts.nextWeekSameDay(today, initial?.date),
     )
-    val customDate = quickDates.none { it.second == date }
+    val customDate = !noDay && quickDates.none { it.second == date }
 
     Column(
         Modifier
@@ -132,82 +143,97 @@ fun ScheduleSheetBody(
         ) {
             // Быстрые даты могут совпасть: в субботу «Выходные» — это «Сегодня», а «След. неделя»
             // (если неделя с воскресенья) — «Завтра». Подсвечиваем только первую совпавшую
-            val selectedIndex = quickDates.indexOfFirst { it.second == date }
+            val selectedIndex = if (noDay) -1 else quickDates.indexOfFirst { it.second == date }
             quickDates.forEachIndexed { index, (label, value) ->
                 PaperChip(
                     stringResource(label),
                     selected = index == selectedIndex,
-                    onClick = { date = value })
+                    onClick = { date = value; noDay = false })
             }
             PaperChip(
                 text = if (customDate) DateTexts.shortDay(date) else stringResource(R.string.action_pick_date),
                 selected = customDate,
                 onClick = { showDatePicker = true },
             )
-        }
-
-        Text(
-            stringResource(R.string.schedule_part_of_day),
-            style = MaterialTheme.typography.labelLarge,
-            color = PlannerTheme.paper.inkMuted,
-            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PaperChip(
-                stringResource(R.string.part_any),
-                selected = part == null && time == null,
-                onClick = { part = null; time = null })
-            PartOfDay.entries.forEach { p ->
+            if (onReturnToList != null) {
                 PaperChip(
-                    stringResource(p.labelRes()),
-                    selected = part == p && time == null,
-                    onClick = { part = p; time = null })
+                    stringResource(if (goalStep) R.string.action_to_goal else R.string.action_to_list),
+                    selected = noDay,
+                    onClick = { noDay = true },
+                )
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp)
-                .clickable { showTimePicker = true }
-                .padding(vertical = 8.dp),
-        ) {
-            Icon(Icons.Outlined.Schedule, null, tint = PlannerTheme.paper.inkMuted)
+        // «В список»: дня нет — ни части дня, ни времени, ни напоминания
+        if (!noDay) {
             Text(
-                text = time?.let(DateTexts::time) ?: stringResource(R.string.schedule_exact_time),
-                color = if (time != null) PlannerTheme.paper.timeAccent else PlannerTheme.paper.ink,
-                modifier = Modifier
-                    .padding(start = 12.dp)
-                    .weight(1f),
+                stringResource(R.string.schedule_part_of_day),
+                style = MaterialTheme.typography.labelLarge,
+                color = PlannerTheme.paper.inkMuted,
+                modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
             )
-            if (time != null) {
-                IconButton(onClick = { time = null }) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.cd_clear_time))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PaperChip(
+                    stringResource(R.string.part_any),
+                    selected = part == null && time == null,
+                    onClick = { part = null; time = null })
+                PartOfDay.entries.forEach { p ->
+                    PaperChip(
+                        stringResource(p.labelRes()),
+                        selected = part == p && time == null,
+                        onClick = { part = p; time = null })
                 }
             }
-        }
 
-        if (withReminder) {
-            // Показываем напоминание, подходящее времени: сняли время — строка снова «Напомнить»,
-            // вернули время — выбранное «за 30 минут» вернётся (оно хранится в reminder)
-            ReminderRow(
-                reminder = Reminders.fitting(reminder, date, time),
-                timed = time != null,
-                onChange = { reminder = it },
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .clickable { showTimePicker = true }
+                    .padding(vertical = 8.dp),
+            ) {
+                Icon(Icons.Outlined.Schedule, null, tint = PlannerTheme.paper.inkMuted)
+                Text(
+                    text = time?.let(DateTexts::time) ?: stringResource(R.string.schedule_exact_time),
+                    color = if (time != null) PlannerTheme.paper.timeAccent else PlannerTheme.paper.ink,
+                    modifier = Modifier
+                        .padding(start = 12.dp)
+                        .weight(1f),
+                )
+                if (time != null) {
+                    IconButton(onClick = { time = null }) {
+                        Icon(Icons.Outlined.Close, stringResource(R.string.cd_clear_time))
+                    }
+                }
+            }
+
+            if (withReminder) {
+                // Показываем напоминание, подходящее времени: сняли время — строка снова «Напомнить»,
+                // вернули время — выбранное «за 30 минут» вернётся (оно хранится в reminder)
+                ReminderRow(
+                    reminder = Reminders.fitting(reminder, date, time),
+                    timed = time != null,
+                    onChange = { reminder = it },
+                )
+            }
         }
 
         Button(
             // Напоминание — подходящее новому времени: убрали время — «за 30 минут» не от чего считать
+            // «В список» — без дня, обратно в свой список (шаг — в цель)
             onClick = {
-                onConfirm(
-                    Slot(date, part, time),
-                    Reminders.fitting(reminder, date, time)
-                )
+                if (noDay && onReturnToList != null) {
+                    onReturnToList()
+                } else {
+                    onConfirm(
+                        Slot(date, part, time),
+                        Reminders.fitting(reminder, date, time)
+                    )
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -228,7 +254,7 @@ fun ScheduleSheetBody(
     if (showDatePicker) {
         PlannerDatePickerDialog(
             initial = date,
-            onPick = { date = it; showDatePicker = false },
+            onPick = { date = it; noDay = false; showDatePicker = false },
             onDismiss = { showDatePicker = false },
         )
     }

@@ -302,6 +302,10 @@ class TaskCommands @Inject constructor(
         messages.post(UiMessage(UiText.Res(R.string.msg_skipped), undo = undo))
     }
 
+    /**
+     * «В список» (у шага цели — «В цель»): у задачи больше нет дня, она снова в своём списке
+     * (см. Overdue.returnedToList). Из «Незавершённого», разбора обзора и окна «Запланировать». Внизу — «Отменить».
+     */
     suspend fun returnToList(task: Task) {
         tasks.unschedule(task.id)
         messages.post(
