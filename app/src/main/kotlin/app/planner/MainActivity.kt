@@ -20,6 +20,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.ThemeMode
+import app.planner.feature.onboarding.OnboardingScreen
 import app.planner.feature.review.ReviewWeeks
 import app.planner.navigation.OpenTarget
 import app.planner.navigation.PlannerApp
@@ -138,18 +139,24 @@ class MainActivity : FragmentActivity() {
                 darkVariant = current.darkVariant,
                 systemColors = current.systemColors,
             ) {
-                // Сообщения и «Отменить» отдаём каркасу приложения из этой же ViewModel
-                PlannerApp(
-                    messages = viewModel.messages,
-                    onUndo = viewModel::runUndo,
-                    reminderQuestions = viewModel.reminderQuestions,
-                    onReminderAnswer = viewModel::answerReminder,
-                    showExactAlarmOffer = showExactAlarmOffer,
-                    onExactAlarmOfferClosed = viewModel::closeExactAlarmOffer,
-                    toOpen = toOpen,
-                    onOpened = viewModel::opened,
-                    diaryLockOn = current.diaryLock,
-                )
+                // Первый запуск — сначала знакомство. Его закончили (onboardingDone = true) — настройки
+                // придут заново, этот блок выполнится ещё раз и покажет уже само приложение
+                if (!current.onboardingDone) {
+                    OnboardingScreen()
+                } else {
+                    // Сообщения и «Отменить» отдаём каркасу приложения из этой же ViewModel
+                    PlannerApp(
+                        messages = viewModel.messages,
+                        onUndo = viewModel::runUndo,
+                        reminderQuestions = viewModel.reminderQuestions,
+                        onReminderAnswer = viewModel::answerReminder,
+                        showExactAlarmOffer = showExactAlarmOffer,
+                        onExactAlarmOfferClosed = viewModel::closeExactAlarmOffer,
+                        toOpen = toOpen,
+                        onOpened = viewModel::opened,
+                        diaryLockOn = current.diaryLock,
+                    )
+                }
             }
         }
     }

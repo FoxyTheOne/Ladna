@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
@@ -61,7 +62,9 @@ import app.planner.BuildConfig
 import app.planner.R
 import app.planner.common.DateTexts
 import app.planner.common.PlannerTimePickerDialog
+import app.planner.common.RestoreConfirmDialog
 import app.planner.common.fitsOnOneLine
+import app.planner.common.rememberRestorePicker
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
@@ -70,6 +73,7 @@ import app.planner.core.domain.model.DarkVariant
 import app.planner.core.domain.model.OverdueMode
 import app.planner.core.domain.model.PlannerSettings
 import app.planner.core.domain.model.ThemeMode
+import app.planner.core.domain.sample.SampleCleanup
 import app.planner.reminders.ChannelState
 import app.planner.reminders.ReminderHealth
 import app.planner.reminders.ReminderNotifications
@@ -97,6 +101,9 @@ fun SettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val pendingRestore by viewModel.pendingRestore.collectAsStateWithLifecycle()
+    val sampleCleanup by viewModel.sampleCleanup.collectAsStateWithLifecycle()
+    // Открыто ли окно «Удалить все примеры?». rememberSaveable — окно переживёт поворот экрана
+    var confirmingSamples by rememberSaveable { mutableStateOf(false) }
     // ContentResolver — системный «посредник», через который читаются и пишутся файлы,
     // выбранные пользователем (в том числе на Google Диске или флешке)
     val resolver = LocalContext.current.contentResolver
@@ -135,16 +142,14 @@ fun SettingsScreen(
     }
 
     // Системные окна выбора файла (Storage Access Framework). Приложению не нужно разрешение
-    // на доступ ко всей памяти: пользователь сам выбирает, куда сохранить и что открыть.
+    // на доступ ко всей памяти: пользователь сам выбирает, куда сохранить копию и какую открыть
+    // (окно открытия — общее со знакомством, см. rememberRestorePicker).
     // Результат (адрес файла — Uri) приходит в лямбду; null — если окно закрыли без выбора.
     val exportLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             if (uri != null) viewModel.export(resolver, uri)
         }
-    val importLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) viewModel.readForRestore(resolver, uri)
-        }
+    val pickRestoreFile = rememberRestorePicker(viewModel::readForRestore)
 
     // В копии весь дневник. Поэтому, если дневник закрыт, экспорт и восстановление сначала тоже
     // спрашивают отпечаток или пароль: иначе, взяв чужой телефон, дневник можно было бы выгрузить
@@ -176,47 +181,70 @@ fun SettingsScreen(
         onExport = {
             confirmIfDiaryLocked(exportTitle) { exportLauncher.launch("planner-${LocalDate.now()}.json") }
         },
-        onImport = {
-            confirmIfDiaryLocked(importTitle) {
-                importLauncher.launch(
-                    arrayOf(
-                        "application/json",
-                        "application/octet-stream",
-                        "text/plain"
-                    )
-                )
-            }
-        },
+        onImport = { confirmIfDiaryLocked(importTitle, pickRestoreFile) },
         onDonate = { uriHandler.openUri(DONATE_URL) },
         diaryLockAvailable = diaryLockAvailable,
         onDiaryLock = onDiaryLock,
         onOpenScreenLock = { context.startActivity(DiaryLock.screenLockSettings()) },
+        hasSamples = sampleCleanup?.nothingToDelete == false,
+        onDeleteSamples = { confirmingSamples = true },
     )
 
     pendingRestore?.let { snapshot ->
-        AlertDialog(
-            onDismissRequest = viewModel::cancelRestore,
-            title = { Text(stringResource(R.string.import_confirm_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.import_confirm_text,
-                        snapshot.tasks.size,
-                        snapshot.lists.count { !it.isInbox })
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = viewModel::confirmRestore) {
-                    Text(
-                        stringResource(
-                            R.string.import_confirm_action
-                        )
-                    )
-                }
-            },
-            dismissButton = { TextButton(onClick = viewModel::cancelRestore) { Text(stringResource(R.string.action_cancel)) } },
+        RestoreConfirmDialog(snapshot, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::cancelRestore)
+    }
+
+    // Удалять уже нечего (например, всё удалили, пока окно было открыто) — окно не показываем
+    val cleanup = sampleCleanup
+    if (confirmingSamples && cleanup != null && !cleanup.nothingToDelete) {
+        SamplesDeleteDialog(
+            cleanup,
+            onConfirm = { viewModel.deleteSamples(); confirmingSamples = false },
+            onDismiss = { confirmingSamples = false },
         )
     }
+}
+
+/**
+ * Окно «Удалить все примеры?». Перечисляет по названиям всё, что удалится, — чтобы не удалить то,
+ * что человек оставил себе и забыл, что это был пример. Если в списке-примере или цели-примере есть своё,
+ * внизу сказано, что они останутся (см. Samples).
+ *
+ * Дела — только сами примеры (isSample): дни повторений-примеров удаляются вместе с повторением
+ * и отдельно не перечисляются — иначе «Стакан воды утром» повторился бы в окне столько раз, сколько его отмечали.
+ */
+@Composable
+private fun SamplesDeleteDialog(cleanup: SampleCleanup, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    // Строка «Что: названия через запятую» — только если там что-то есть
+    @Composable
+    fun line(@StringRes text: Int, names: List<String>): String? =
+        names.takeIf { it.isNotEmpty() }?.let { stringResource(text, it.joinToString(", ")) }
+
+    val lines = listOfNotNull(
+        line(R.string.samples_delete_tasks, cleanup.tasks.filter { it.isSample }.map { it.title }),
+        line(R.string.samples_delete_rules, cleanup.rules.map { it.title }),
+        line(R.string.samples_delete_goals, cleanup.goals.map { it.title }),
+        line(R.string.samples_delete_lists, cleanup.lists.map { it.name }),
+        line(R.string.samples_delete_diary, cleanup.diary.map { DateTexts.dayMonth(it.date) }),
+    )
+    val kept = line(R.string.samples_delete_kept, cleanup.keptGoals.map { it.title } + cleanup.keptLists.map { it.name })
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.samples_delete_title)) },
+        text = {
+            // Прокрутка — на случай очень крупного шрифта: названий может быть много
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                lines.forEach { Text(it) }
+                kept?.let { Text(it, color = PlannerTheme.paper.inkMuted, modifier = Modifier.padding(top = 8.dp)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 /**
@@ -234,6 +262,8 @@ fun SettingsScreen(
  * @param diaryLockAvailable есть ли на телефоне блокировка экрана — без неё дневник закрыть нечем (DiaryLock.available).
  * @param onDiaryLock включить или выключить блокировку дневника — экран сначала спросит отпечаток или пароль.
  * @param onOpenScreenLock открыть настройки телефона, где включают блокировку экрана.
+ * @param hasSamples есть ли примеры из знакомства, которые можно удалить, — тогда видна строка «Удалить все примеры».
+ * @param onDeleteSamples нажали «Удалить все примеры» — экран покажет окно, что именно удалится ([SamplesDeleteDialog]).
  * @param showDonate показывать ли «Поддержать проект». В приложении это BuildConfig.SHOW_DONATE:
  *   true в сборке для RuStore, false для Google Play — правила Play запрещают вести
  *   пользователя на сторонние способы оплаты, кроме пожертвований на благотворительность.
@@ -258,6 +288,8 @@ fun SettingsContent(
     diaryLockAvailable: Boolean = true,
     onDiaryLock: (on: Boolean) -> Unit = {},
     onOpenScreenLock: () -> Unit = {},
+    hasSamples: Boolean = false,
+    onDeleteSamples: () -> Unit = {},
 ) {
     val paper = PlannerTheme.paper
     Column(
@@ -487,6 +519,11 @@ fun SettingsContent(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            // Только пока есть что удалять: примеры удалили или все поправили под себя — строка исчезает
+            if (hasSamples) {
+                DashedRule(Modifier.padding(top = 8.dp))
+                ActionRow(Icons.Outlined.DeleteSweep, stringResource(R.string.samples_delete), onDeleteSamples)
+            }
 
             if (showDonate) {
                 Text(

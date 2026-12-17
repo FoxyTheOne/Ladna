@@ -12,7 +12,7 @@ import java.time.LocalTime
  * Превью экрана настроек. Откройте файл в Android Studio и включите вид «Split».
  */
 
-/** Настройки по умолчанию, как в сборке для RuStore — с блоком «Поддержать проект». */
+/** Настройки по умолчанию, как в сборке для RuStore — с блоком «Поддержать проект». Примеры из знакомства ещё не удалены. */
 @PlannerScreenPreviews
 @Composable
 private fun SettingsPreview() {
@@ -39,6 +39,7 @@ private fun SettingsPreview() {
             onExport = {},
             onImport = {},
             onDonate = {},
+            hasSamples = true,
         )
     }
 }

@@ -18,9 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +43,7 @@ import app.planner.R
 import app.planner.common.ActionChipsRow
 import app.planner.common.DateTexts
 import app.planner.common.HabitRecentDays
+import app.planner.common.NextButton
 import app.planner.common.ReminderOffer
 import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
@@ -177,15 +176,15 @@ fun ReviewContent(
                             ReminderOffer(stringResource(R.string.review_reminder_offer, DateTexts.time(time)), summaryActions.onReminderOffer)
                         }
                         // Разбирать нечего — шаг «Разбор» пропускаем сразу, о чём и говорит кнопка
-                        NextButton(
-                            text = stringResource(if (state.nothingToClean) R.string.review_to_planning else R.string.review_next),
+                        StepButton(
+                            text = stringResource(if (state.nothingToClean) R.string.review_to_planning else R.string.action_next),
                             onClick = { if (state.nothingToClean) onPlan() else onStep(ReviewStep.CLEANUP) },
                         )
                     }
 
                     ReviewStep.CLEANUP -> {
                         CleanupSections(state, onPlan, cleanupActions)
-                        NextButton(stringResource(R.string.review_to_planning), onPlan)
+                        StepButton(stringResource(R.string.review_to_planning), onPlan)
                     }
                 }
             }
@@ -204,18 +203,15 @@ private fun StepLine(text: String) {
     )
 }
 
-/** Кнопка следующего шага — внизу справа, со стрелкой. */
+/** Кнопка следующего шага обзора — внизу справа (сама кнопка общая, см. NextButton). */
 @Composable
-private fun ColumnScope.NextButton(text: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier
+private fun ColumnScope.StepButton(text: String, onClick: () -> Unit) {
+    NextButton(
+        text, onClick,
+        Modifier
             .align(Alignment.End)
             .padding(top = 24.dp),
-    ) {
-        Text(text)
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.padding(start = 4.dp).size(18.dp))
-    }
+    )
 }
 
 /**
@@ -245,7 +241,7 @@ private fun ColumnScope.CleanupSections(state: ReviewUiState, onPlan: () -> Unit
         )
     }
     TextButton(onClick = onPlan, modifier = Modifier.align(Alignment.End)) {
-        Text(stringResource(R.string.review_skip))
+        Text(stringResource(R.string.action_skip))
     }
 
     if (state.overdue.isNotEmpty()) {

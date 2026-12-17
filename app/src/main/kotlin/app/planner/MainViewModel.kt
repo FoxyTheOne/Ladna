@@ -12,9 +12,12 @@ import app.planner.core.domain.medication.Medications
 import app.planner.core.domain.model.PlannerSettings
 import app.planner.core.domain.model.Reminder
 import app.planner.core.domain.reminder.Reminders
+import app.planner.core.domain.repository.IDiaryRepository
+import app.planner.core.domain.repository.IGoalRepository
 import app.planner.core.domain.repository.IMedicationRepository
 import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
+import app.planner.core.domain.repository.ITaskListRepository
 import app.planner.core.domain.repository.ITaskRepository
 import app.planner.navigation.OpenTarget
 import app.planner.reminders.ReminderHealth
@@ -28,6 +31,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -52,9 +57,12 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val settingsRepository: ISettingsRepository,
-    tasks: ITaskRepository,
-    recurrenceRepository: IRecurrenceRepository,
-    medicationRepository: IMedicationRepository,
+    private val tasks: ITaskRepository,
+    private val recurrenceRepository: IRecurrenceRepository,
+    private val medicationRepository: IMedicationRepository,
+    private val goals: IGoalRepository,
+    private val lists: ITaskListRepository,
+    private val diary: IDiaryRepository,
     messageBus: MessageBus,
     reminderQuestions: ReminderQuestions,
     private val commands: TaskCommands,
@@ -65,10 +73,23 @@ class MainViewModel @Inject constructor(
     /**
      * Текущие настройки; null — ещё не прочитаны с диска (пока null, Activity держит заставку).
      *
+     * Знакомство с приложением (onboardingDone) показываем только тем, у кого в приложении ещё ничего нет.
+     * Кто уже пользуется приложением (обновился с версии, где знакомства не было), — сразу к своим делам:
+     * отметку «знакомство пройдено» ставим сами, не спрашивая. Проверка идёт, только пока отметки нет, —
+     * то есть один раз. И до того, как уберётся заставка, поэтому знакомство не мелькнёт.
+     *
      * SharingStarted.Eagerly — начать читать сразу при создании ViewModel, не дожидаясь,
      * пока экран подпишется: так заставка провисит как можно меньше.
      */
     val settings: StateFlow<PlannerSettings?> = settingsRepository.settings
+        .map { settings ->
+            if (settings.onboardingDone || !hasOwnData()) {
+                settings
+            } else {
+                settingsRepository.update { it.copy(onboardingDone = true) }
+                settings.copy(onboardingDone = true)
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Поток сообщений для Snackbar. Экраны кладут их в [MessageBus], показывает их `PlannerApp`. */
@@ -159,4 +180,16 @@ class MainViewModel @Inject constructor(
     fun closeExactAlarmOffer() {
         viewModelScope.launch { settingsRepository.update { it.copy(exactAlarmOfferShown = true) } }
     }
+
+    /**
+     * Есть ли в приложении хоть что-то своё: дело, повторение, лекарство, цель, список (кроме системного
+     * «Без списка» — он есть всегда) или запись дневника. first() — взять то, что в базе сейчас, один раз.
+     */
+    private suspend fun hasOwnData(): Boolean =
+        tasks.observeAll().first().isNotEmpty() ||
+                recurrenceRepository.observeRules().first().isNotEmpty() ||
+                medicationRepository.observeMedications().first().isNotEmpty() ||
+                goals.observeGoals().first().isNotEmpty() ||
+                lists.observeLists().first().any { !it.isInbox } ||
+                diary.observeEntries().first().isNotEmpty()
 }
