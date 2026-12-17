@@ -300,13 +300,15 @@ private fun BottomTabs(navController: NavHostController, destination: NavDestina
 private fun PlannerNavHost(navController: NavHostController, padding: PaddingValues) {
     // Открыть цель: и с экрана «Цели», и из окна «Добавить» (новую цель открываем сразу) — с пяти экранов
     val openGoal: (Long) -> Unit = { id -> navController.navigate(Routes.goal(id)) }
+    // Открыть обзор недели — с карточки на «Сегодня» и с кнопки «Подвести неделю ›» на «Неделе»
+    val openReview: (LocalDate) -> Unit = { weekStart -> navController.navigate(Routes.review(weekStart)) }
     NavHost(navController, startDestination = Tab.TODAY.route, modifier = Modifier.fillMaxSize()) {
         composable(Tab.TODAY.route) {
             TodayScreen(
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenHabits = { navController.navigate(Routes.HABITS) },
                 onOpenGoal = openGoal,
-                onOpenReview = { weekStart -> navController.navigate(Routes.review(weekStart)) },
+                onOpenReview = openReview,
                 contentPadding = padding
             )
         }
@@ -326,7 +328,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 onOpenDay = { date -> navController.navigate(Routes.day(date)) },
                 onOpenGoal = openGoal,
                 contentPadding = padding,
-                onOpenReview = { weekStart -> navController.navigate(Routes.review(weekStart)) },
+                onOpenReview = openReview,
                 tabReselected = reselected,
                 onTabReselectHandled = { entry.savedStateHandle[Routes.TAB_RESELECTED] = false },
                 planWeek = planWeek?.let(LocalDate::ofEpochDay),

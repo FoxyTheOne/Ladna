@@ -23,7 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.planner.R
-import app.planner.common.OverdueTaskRow
+import app.planner.common.ActionChipsRow
 import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
 import app.planner.core.domain.model.Slot
@@ -97,7 +97,7 @@ fun OverdueSheetBody(
                 if (groupTasks.isNotEmpty()) {
                     item(key = "g_$group") { SectionLabel(stringResource(group.labelRes())) }
                     items(groupTasks, key = { it.id }) { task ->
-                        OverdueTaskRow(task) {
+                        ActionChipsRow(task.title, task.date) {
                             PaperChip(stringResource(R.string.day_today), selected = false, onClick = {
                                 onSchedule(task, Slot(today, task.partOfDay))
                             })

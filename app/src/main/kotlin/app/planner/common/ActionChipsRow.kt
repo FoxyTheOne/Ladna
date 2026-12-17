@@ -15,12 +15,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.theme.PlannerTheme
-import app.planner.core.domain.model.Task
+import java.time.LocalDate
 
 /**
- * Незавершённая задача с кнопками-«таблетками» под ней: название, справа её день («Вт 15»),
- * ниже — что с ней сделать ([actions]). Общая для шторки «Незавершённое» на «Сегодня» (OverdueSheet)
- * и для разбора в обзоре недели (ReviewScreen) — у них разные кнопки, а строка одна.
+ * Строка с кнопками-«таблетками» под названием: [title], справа — день ([date], «Вт 15»), ниже — что
+ * с этим сделать ([actions]). Общая для шторки «Незавершённое» на «Сегодня» (OverdueSheet) и для разбора
+ * в обзоре недели (ReviewScreen): там так выглядят и незавершённые задачи, и цели, которые ждут шага, —
+ * у всех разные кнопки, а строка одна.
+ *
+ * @param date день задачи; null — без него (у цели дня нет).
  *
  * @param note тихая подпись под кнопками (в обзоре — «пойдёт в план»); null — без неё.
  * @param actions кнопки. Они стоят в FlowRow — ряду, который сам переносит кнопки на вторую строку,
@@ -29,19 +32,20 @@ import app.planner.core.domain.model.Task
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OverdueTaskRow(
-    task: Task,
+fun ActionChipsRow(
+    title: String,
+    date: LocalDate? = null,
     note: String? = null,
     actions: @Composable FlowRowScope.() -> Unit,
 ) {
     Column(Modifier.padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                task.title,
+                title,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f)
             )
-            task.date?.let { date ->
+            date?.let { date ->
                 Text(
                     DateTexts.shortDay(date),
                     color = PlannerTheme.paper.inkMuted,

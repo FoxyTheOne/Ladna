@@ -2,7 +2,6 @@ package app.planner.feature.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.planner.common.DateTexts
 import app.planner.common.DayItem
 import app.planner.common.EditorResult
 import app.planner.common.MedicationCommands
@@ -33,7 +32,7 @@ import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskListRepository
 import app.planner.core.domain.repository.ITaskRepository
-import app.planner.core.domain.review.WeeklyReview
+import app.planner.feature.review.ReviewWeeks
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -287,16 +286,7 @@ class TodayViewModel @Inject constructor(
     }
 
     /** «Не сейчас» у карточки «Подвести неделю?»: про эту неделю больше не спрашиваем. */
-    fun closeReviewCard(week: LocalDate) = viewModelScope.launch {
-        settingsRepository.update { it.copy(reviewHandledWeek = WeeklyReview.handled(it.reviewHandledWeek, week)) }
-    }
-
-    /** Неделя для карточки «Подвести неделю?» или null, если карточку сегодня не показываем. */
-    private fun reviewWeek(today: LocalDate, handledWeek: LocalDate?): LocalDate? {
-        val thisWeekStart = DateTexts.startOfWeek(today)
-        return WeeklyReview.weekFor(today, thisWeekStart)
-            .takeIf { WeeklyReview.cardVisible(today, thisWeekStart, handledWeek) }
-    }
+    fun closeReviewCard(week: LocalDate) = viewModelScope.launch { ReviewWeeks.markHandled(settingsRepository, week) }
 
     private fun buildState(
         today: LocalDate,
@@ -332,7 +322,7 @@ class TodayViewModel @Inject constructor(
             tomorrowTimed = tomorrow.timed,
             overdue = Overdue.grouped(overdue, today),
             showOverdueBanner = overdue.isNotEmpty() && settings.overdueBannerHiddenOn != today,
-            reviewWeek = reviewWeek(today, settings.reviewHandledWeek),
+            reviewWeek = ReviewWeeks.card(today, settings.reviewHandledWeek),
             lists = lists,
             // Цели: по ним подписываются шаги целей и выбирается «Помогает цели» у привычки
             goals = goals,

@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -33,8 +34,11 @@ import app.planner.reminders.ReminderNotifications.Companion.CHANNEL_TASKS
 import app.planner.reminders.ReminderNotifications.Companion.TAG_RULE
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -137,47 +141,37 @@ class ReminderNotifications @Inject constructor(
 
     /** Создать все каналы (или обновить их названия). Зовёт PlannerApplication при каждом запуске. */
     fun createChannels() {
-        val tasks = NotificationChannel(
-            CHANNEL_TASKS,
-            context.getString(R.string.channel_tasks),
+        val channels = listOf(
             // HIGH — уведомление звучит и всплывает поверх экрана
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply { description = context.getString(R.string.channel_tasks_desc) }
-        val habits = NotificationChannel(
-            CHANNEL_HABITS,
-            context.getString(R.string.channel_habits),
+            channel(CHANNEL_TASKS, R.string.channel_tasks, R.string.channel_tasks_desc, NotificationManager.IMPORTANCE_HIGH),
             // DEFAULT — звучит, но не всплывает поверх экрана
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply { description = context.getString(R.string.channel_habits_desc) }
-        val medications = NotificationChannel(
-            CHANNEL_MEDICATIONS,
-            context.getString(R.string.channel_medications),
+            channel(CHANNEL_HABITS, R.string.channel_habits, R.string.channel_habits_desc, NotificationManager.IMPORTANCE_DEFAULT),
             // HIGH — как у дел: звучит и всплывает поверх экрана
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply { description = context.getString(R.string.channel_medications_desc) }
-        val summary = NotificationChannel(
-            CHANNEL_SUMMARY,
-            context.getString(R.string.channel_summary),
-            // DEFAULT — может звучать (если так выбрано в настройках), но не всплывает поверх экрана
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply { description = context.getString(R.string.channel_summary_desc) }
-        val diary = NotificationChannel(
-            CHANNEL_DIARY,
-            context.getString(R.string.channel_diary),
-            // DEFAULT — как сводка: может звучать (если так выбрано), но не всплывает поверх экрана
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply { description = context.getString(R.string.channel_diary_desc) }
-        val review = NotificationChannel(
-            CHANNEL_REVIEW,
-            context.getString(R.string.review_title),
-            // DEFAULT — как дневник: может звучать (если так выбрано), но не всплывает поверх экрана
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply { description = context.getString(R.string.channel_review_desc) }
+            channel(
+                CHANNEL_MEDICATIONS,
+                R.string.channel_medications,
+                R.string.channel_medications_desc,
+                NotificationManager.IMPORTANCE_HIGH,
+            ),
+            // Сводка, дневник и обзор — DEFAULT: могут звучать (если так выбрано в настройках),
+            // но не всплывают поверх экрана
+            channel(CHANNEL_SUMMARY, R.string.channel_summary, R.string.channel_summary_desc, NotificationManager.IMPORTANCE_DEFAULT),
+            channel(CHANNEL_DIARY, R.string.channel_diary, R.string.channel_diary_desc, NotificationManager.IMPORTANCE_DEFAULT),
+            channel(CHANNEL_REVIEW, R.string.review_title, R.string.channel_review_desc, NotificationManager.IMPORTANCE_DEFAULT),
+        )
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannels(listOf(tasks, habits, medications, summary, diary, review))
+        manager.createNotificationChannels(channels)
         // Нет такого канала — Android просто ничего не сделает, поэтому удалять можно при каждом запуске
         manager.deleteNotificationChannel(OLD_CHANNEL_HABITS)
     }
+
+    /**
+     * Канал уведомлений: [id], название [name] и описание [description] (их человек видит в настройках
+     * Android) и [importance] — насколько громко: звучит ли, всплывает ли поверх экрана.
+     */
+    private fun channel(id: String, @StringRes name: Int, @StringRes description: Int, importance: Int) =
+        NotificationChannel(id, context.getString(name), importance)
+            .apply { this.description = context.getString(description) }
 
     /**
      * Общая основа всех напоминаний: значок, текст, «нажали — убралось», тап открывает приложение.
@@ -372,9 +366,15 @@ class ReminderNotifications @Inject constructor(
     /**
      * «Подвести неделю?» — заголовок «Обзор недели», ниже вопрос и даты недели ([weekStart]).
      * Тап открывает сам обзор этой недели. Звук — как выбрано в настройках (по умолчанию тихо).
+     *
+     * setTimeoutAfter — Android сам уберёт уведомление в полночь после первого дня следующей недели,
+     * тогда же, когда пропадает карточка на «Сегодня». Иначе оно могло бы пролежать в шторке дольше:
+     * его убирает ReminderSync, а тот запускается, только когда что-то происходит (открыли приложение,
+     * сработал другой будильник). А тап по залежавшемуся открыл бы обзор уже новой недели.
      */
     suspend fun showReview(weekStart: LocalDate) {
         val text = context.getString(R.string.review_card) + " " + DateTexts.weekRange(weekStart)
+        val cardGone = weekStart.plusWeeks(1).plusDays(1).atStartOfDay(ZoneId.systemDefault())
         val notification = builder(
             CHANNEL_REVIEW,
             context.getString(R.string.review_title),
@@ -383,6 +383,7 @@ class ReminderNotifications @Inject constructor(
             sound = settings().reviewReminderSound,
         )
             .setContentIntent(openApp(0L, MainActivity.OPEN_REVIEW))
+            .setTimeoutAfter(Duration.between(ZonedDateTime.now(), cardGone).toMillis())
             .build()
         post(tag = TAG_REVIEW, id = 0, notification)
     }

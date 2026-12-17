@@ -18,10 +18,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.planner.common.DateTexts
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.ThemeMode
-import app.planner.core.domain.review.WeeklyReview
+import app.planner.feature.review.ReviewWeeks
 import app.planner.navigation.OpenTarget
 import app.planner.navigation.PlannerApp
 import app.planner.navigation.Tab
@@ -194,10 +193,7 @@ class MainActivity : FragmentActivity() {
             OPEN_DIARY -> viewModel.open(OpenTarget.TabHome(Tab.DIARY))
             // Какую неделю подводить, считаем в момент нажатия: уведомление пришло в воскресенье вечером,
             // а открыли в понедельник утром — это всё ещё обзор прошедшей недели (WeeklyReview.weekFor)
-            OPEN_REVIEW -> {
-                val today = LocalDate.now()
-                viewModel.open(OpenTarget.Review(WeeklyReview.weekFor(today, DateTexts.startOfWeek(today))))
-            }
+            OPEN_REVIEW -> viewModel.open(OpenTarget.Review(ReviewWeeks.current(LocalDate.now())))
         }
     }
 }

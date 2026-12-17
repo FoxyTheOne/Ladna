@@ -19,6 +19,7 @@ import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskRepository
 import app.planner.core.domain.review.WeeklyReview
+import app.planner.feature.review.ReviewWeeks
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -278,36 +279,31 @@ class ReminderSync @Inject constructor(
         saveDismissed(dismissed.filter { it.date >= now.toLocalDate().minusDays(1) }.toSet())
 
         // --- Вечерняя сводка: один будильник, на ближайший вечер. Есть ли завтра что показать,
-        // решит ReminderReceiver в момент сводки: дела к вечеру ещё могут появиться ---
+        // решит ReminderReceiver в момент сводки: дела к вечеру ещё могут появиться.
+        // takeIf { … } — «это значение, если условие верно, иначе null»: null снимает будильник ---
         val settings = inputs.settings
-        if (settings.eveningSummary) {
-            val todayAt = now.toLocalDate().atTime(settings.eveningSummaryTime)
-            scheduler.scheduleSummary(if (todayAt > now) todayAt else todayAt.plusDays(1))
-        } else {
-            scheduler.cancelSummary()
-        }
+        val summaryAt = now.toLocalDate().atTime(settings.eveningSummaryTime).let { if (it > now) it else it.plusDays(1) }
+        scheduler.setDaily(DailyAlarm.SUMMARY, summaryAt.takeIf { settings.eveningSummary })
 
         // --- Дневник: тоже один будильник, на ближайший вечер. Писали ли в этот день — проверит
         // ReminderReceiver в момент звонка: запись ещё может появиться ---
-        if (settings.diaryReminder) {
-            scheduler.scheduleDiary(DiaryReminder.nextAt(now, settings.diaryReminderTime))
-        } else {
-            scheduler.cancelDiary()
-            notifications.dismissDiary()
-        }
+        scheduler.setDaily(
+            DailyAlarm.DIARY,
+            DiaryReminder.nextAt(now, settings.diaryReminderTime).takeIf { settings.diaryReminder },
+        )
+        if (!settings.diaryReminder) notifications.dismissDiary()
 
         // --- Обзор недели: один будильник, на ближайший последний день недели. Подвели ли неделю —
         // проверит ReminderReceiver в момент звонка. Уведомление в шторке живёт, пока на «Сегодня» видна
         // карточка «Подвести неделю?» (тот же вопрос): подвели, закрыли карточку, наступил вторник
         // или уведомление выключили — убираем ---
-        val today = now.toLocalDate()
-        if (settings.reviewReminder) {
-            scheduler.scheduleReview(WeeklyReview.reminderAt(now, settings.reviewReminderTime, DateTexts.firstDayOfWeek()))
-        } else {
-            scheduler.cancelReview()
-        }
-        val cardVisible = WeeklyReview.cardVisible(today, DateTexts.startOfWeek(today), settings.reviewHandledWeek)
-        if (!settings.reviewReminder || !cardVisible) notifications.dismissReview()
+        scheduler.setDaily(
+            DailyAlarm.REVIEW,
+            WeeklyReview.reminderAt(now, settings.reviewReminderTime, DateTexts.firstDayOfWeek())
+                .takeIf { settings.reviewReminder },
+        )
+        val cardWeek = ReviewWeeks.card(now.toLocalDate(), settings.reviewHandledWeek)
+        if (!settings.reviewReminder || cardWeek == null) notifications.dismissReview()
 
         // Уведомления в шторке — только о том, о чём ещё есть смысл напоминать. Отметили задачу
         // или день повторения в приложении, удалили, вернули в список — его уведомление уходит само.

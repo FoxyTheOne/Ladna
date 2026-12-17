@@ -173,7 +173,7 @@ class ReviewViewModel @Inject constructor(
      */
     fun finish(): LocalDate {
         CoroutineScope(Dispatchers.IO).launch {
-            settings.update { it.copy(reviewHandledWeek = WeeklyReview.handled(it.reviewHandledWeek, weekStart)) }
+            ReviewWeeks.markHandled(settings, weekStart)
         }
         return weekStart.plusWeeks(1)
     }

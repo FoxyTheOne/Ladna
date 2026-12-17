@@ -114,9 +114,10 @@ object WeeklyReview {
     /**
      * Показать ли уведомление сейчас, в день [today]: это последний день недели, и её ещё не подвели
      * и не закрыли карточку ([handledWeek]). Подвела днём — вечером уведомление не придёт.
+     * То есть в последний день недели — ровно когда видна карточка ([cardVisible]).
      */
     fun remindToday(today: LocalDate, thisWeekStart: LocalDate, handledWeek: LocalDate?): Boolean =
-        today == thisWeekStart.plusDays(6) && (handledWeek == null || handledWeek < thisWeekStart)
+        today == thisWeekStart.plusDays(6) && cardVisible(today, thisWeekStart, handledWeek)
 
     /**
      * Предложить ли внизу итогов «Напоминать об обзоре?»: уведомление не включено и ещё ни разу

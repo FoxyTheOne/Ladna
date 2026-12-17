@@ -14,8 +14,8 @@ import javax.inject.Singleton
 /**
  * «Будильник» Android для напоминаний: поставить и снять будильник задачи ([schedule], [cancel]),
  * лекарства ([scheduleMedication], [cancelMedication])
- * или повторения ([scheduleRule], [cancelRule]), будильник вечерней сводки ([scheduleSummary], [cancelSummary]),
- * напоминания о дневнике ([scheduleDiary], [cancelDiary])
+ * или повторения ([scheduleRule], [cancelRule]), будильники «раз в день или неделю» — сводки, дневника
+ * и обзора недели ([setDaily])
  * и пробный будильник ([scheduleTest]).
  *
  * Как это устроено в Android. Приложение не может «ждать» до 10:00 — его процесс в любой момент
@@ -90,47 +90,21 @@ class ReminderScheduler @Inject constructor(
     }
 
     /**
-     * Будильник вечерней сводки — на [at] (ближайший вечер). Он один на всё приложение;
-     * сработал — ReminderSync поставит его на следующий вечер.
+     * Поставить «будильник раз в …» [alarm] на [at] или снять его ([at] = null — напоминание выключили
+     * в настройках). Такой будильник один на всё приложение: сработал — ReminderSync ставит его на
+     * следующий раз (сводку и дневник — на следующий вечер, обзор — на следующую неделю).
      */
-    fun scheduleSummary(at: LocalDateTime) {
-        dailyPendingIntent(ReminderReceiver.ACTION_EVENING_SUMMARY, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
-    }
-
-    /** Снять будильник сводки — её выключили в настройках. */
-    fun cancelSummary() {
-        cancelAlarm(dailyPendingIntent(ReminderReceiver.ACTION_EVENING_SUMMARY, PendingIntent.FLAG_NO_CREATE))
+    fun setDaily(alarm: DailyAlarm, at: LocalDateTime?) {
+        if (at != null) {
+            dailyPendingIntent(alarm.action, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
+        } else {
+            cancelAlarm(dailyPendingIntent(alarm.action, PendingIntent.FLAG_NO_CREATE))
+        }
     }
 
     /**
-     * Будильник напоминания о дневнике — на [at] (ближайший вечер). Как у сводки, он один на всё
-     * приложение; номер 0 у них общий, но Android различает их по действию (ACTION_DIARY_REMINDER).
-     */
-    fun scheduleDiary(at: LocalDateTime) {
-        dailyPendingIntent(ReminderReceiver.ACTION_DIARY_REMINDER, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
-    }
-
-    /** Снять будильник дневника — напоминание выключили в настройках. */
-    fun cancelDiary() {
-        cancelAlarm(dailyPendingIntent(ReminderReceiver.ACTION_DIARY_REMINDER, PendingIntent.FLAG_NO_CREATE))
-    }
-
-    /**
-     * Будильник «Подвести неделю?» — на [at] (ближайший последний день недели). Один на всё приложение,
-     * как у сводки и дневника; различает его действие (ACTION_REVIEW_REMINDER).
-     */
-    fun scheduleReview(at: LocalDateTime) {
-        dailyPendingIntent(ReminderReceiver.ACTION_REVIEW_REMINDER, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setAlarm(at, it) }
-    }
-
-    /** Снять будильник обзора — уведомление выключили в настройках. */
-    fun cancelReview() {
-        cancelAlarm(dailyPendingIntent(ReminderReceiver.ACTION_REVIEW_REMINDER, PendingIntent.FLAG_NO_CREATE))
-    }
-
-    /**
-     * Будильник, который один на всё приложение, — сводки, дневника или обзора ([action]).
-     * Поэтому номер у всех 0, а различает их действие.
+     * Будильник, который один на всё приложение ([DailyAlarm]). Поэтому номер у всех 0,
+     * а различает их действие.
      */
     private fun dailyPendingIntent(action: String, flags: Int): PendingIntent? =
         ReminderReceiver.pendingIntent(context, 0, action, flags)
@@ -190,4 +164,19 @@ class ReminderScheduler @Inject constructor(
         /** «Номер задачи» пробного будильника: у настоящих задач номера с 1. */
         const val TEST_REQUEST = 0L
     }
+}
+
+/**
+ * Будильники, которые одни на всё приложение: у каждого своё действие ([action]), по нему
+ * ReminderReceiver понимает, что показать.
+ */
+enum class DailyAlarm(val action: String) {
+    /** Вечерняя сводка: что завтра. */
+    SUMMARY(ReminderReceiver.ACTION_EVENING_SUMMARY),
+
+    /** Напоминание о дневнике с вопросом дня. */
+    DIARY(ReminderReceiver.ACTION_DIARY_REMINDER),
+
+    /** «Подвести неделю?» в последний день недели. */
+    REVIEW(ReminderReceiver.ACTION_REVIEW_REMINDER),
 }

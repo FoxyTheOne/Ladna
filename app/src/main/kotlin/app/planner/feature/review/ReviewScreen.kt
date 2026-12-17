@@ -42,11 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
+import app.planner.common.ActionChipsRow
 import app.planner.common.DateTexts
 import app.planner.common.HabitRecentDays
-import app.planner.common.OverdueTaskRow
 import app.planner.common.ReminderOffer
-import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
 import app.planner.core.designsystem.theme.PlannerTheme
@@ -220,14 +219,13 @@ private fun ColumnScope.NextButton(text: String, onClick: () -> Unit) {
 }
 
 /**
- * Шаг «Разбор». Вверху — где мы и пояснение: разобрать можно не всё, нетронутое разложим
+ * Шаг «Разбор». Вверху — где мы и (если есть незавершённые задачи) пояснение: разобрать можно не всё, нетронутое разложим
  * по дням на следующем шаге (без этого легко подумать, что «Сделано / В список / Удалить» —
  * единственные варианты). «Пропустить» — сразу к планированию.
  *
  * Разобранная задача исчезает из списка сама: она больше не незавершённая. Поэтому все, что видны, —
  * нетронутые, у каждой подпись «пойдёт в план».
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.CleanupSections(state: ReviewUiState, onPlan: () -> Unit, actions: CleanupActions) {
     val paper = PlannerTheme.paper
@@ -237,11 +235,15 @@ private fun ColumnScope.CleanupSections(state: ReviewUiState, onPlan: () -> Unit
         Text(stringResource(R.string.review_cleanup_done), color = paper.inkMuted, modifier = Modifier.padding(top = 16.dp))
         return
     }
-    Text(
-        stringResource(R.string.review_cleanup_intro),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(top = 12.dp),
-    )
+    // Пояснение — про незавершённые задачи («отметь здесь, остальное разложишь по дням»). Если разбирать
+    // только цели, оно не к месту: у целей свои понятные кнопки
+    if (state.overdue.isNotEmpty()) {
+        Text(
+            stringResource(R.string.review_cleanup_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
     TextButton(onClick = onPlan, modifier = Modifier.align(Alignment.End)) {
         Text(stringResource(R.string.review_skip))
     }
@@ -253,7 +255,7 @@ private fun ColumnScope.CleanupSections(state: ReviewUiState, onPlan: () -> Unit
             // key(task.id) — Compose узнаёт строку по задаче: убрали одну — остальные не перерисовываются
             // заново и не путают, какая кнопка чья
             key(task.id) {
-                OverdueTaskRow(task, note = goesToPlan) {
+                ActionChipsRow(task.title, task.date, note = goesToPlan) {
                     PaperChip(stringResource(R.string.action_done), selected = false, onClick = { actions.onComplete(task) })
                     // Шаг цели возвращается не в список, а в свою цель — так и пишем
                     PaperChip(
@@ -271,17 +273,9 @@ private fun ColumnScope.CleanupSections(state: ReviewUiState, onPlan: () -> Unit
         SectionLabel(stringResource(R.string.review_section_quiet_goals))
         state.staleGoals.forEach { goal ->
             key(goal.id) {
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    Text(goal.title, style = MaterialTheme.typography.bodyLarge)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    ) {
-                        PaperChip(stringResource(R.string.step_add), selected = false, onClick = { actions.onOpenGoal(goal.id) })
-                        PaperChip(stringResource(R.string.action_not_now), selected = false, onClick = { actions.onGoalNotNow(goal) })
-                    }
-                    DashedRule()
+                ActionChipsRow(goal.title) {
+                    PaperChip(stringResource(R.string.step_add), selected = false, onClick = { actions.onOpenGoal(goal.id) })
+                    PaperChip(stringResource(R.string.action_not_now), selected = false, onClick = { actions.onGoalNotNow(goal) })
                 }
             }
         }
