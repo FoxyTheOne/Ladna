@@ -2,14 +2,25 @@ package app.planner.navigation
 
 import android.os.Build
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -21,16 +32,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -42,9 +56,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.planner.R
 import app.planner.common.UiLink
+import app.planner.common.PageWidth
 import app.planner.common.UiMessage
 import app.planner.common.fittingStyle
+import app.planner.common.isWideWindow
 import app.planner.common.resolve
+import app.planner.common.windowWidth
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.Reminder
 import app.planner.feature.diary.DiaryDayScreen
@@ -80,12 +97,14 @@ import java.time.LocalDate
  * - NavHost — «рамка», в которой рисуется текущий экран, и одновременно карта:
  *   какой адрес какой функции соответствует (см. PlannerNavHost ниже).
  * - Scaffold — рама Material 3 вокруг экранов: снизу панель вкладок, над ней место для Snackbar.
+ *   В широком окне (планшет, телефон боком) вкладки не внизу, а слева — боковой панелью (NavigationRail).
  *
  * Адреса экранов описаны в Routes.kt.
  */
 
 /**
- * Каркас всего приложения: Scaffold с нижней панелью вкладок, общий Snackbar и NavHost с экранами.
+ * Каркас всего приложения: Scaffold с панелью вкладок (внизу или, в широком окне, слева), общий Snackbar
+ * и NavHost с экранами.
  *
  * @param messages сообщения для Snackbar («Перенесено на завтра · Отменить») со всех экранов.
  * @param onUndo что сделать, когда в Snackbar нажали «Отменить».
@@ -155,16 +174,31 @@ fun PlannerApp(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (showBar) BottomTabs(navController = navController, destination = destination)
-        },
-    ) { padding ->
-        // padding — отступы, которые Scaffold просит соблюдать: снизу высота панели вкладок,
-        // сверху — строка состояния телефона. Каждый экран получает их как contentPadding
-        PlannerNavHost(navController = navController, padding = padding)
+    // Широкое окно — вкладки слева (SideTabs), узкое — внизу (BottomTabs). Решаем по ширине окна,
+    // а не экрана: на планшете с двумя приложениями рядом окно узкое, и панель внизу (см. WindowWidth.kt)
+    val sideTabs = showBar && isWideWindow()
+
+    // Row — ряд: слева боковая панель (если она есть), справа всё остальное
+    Row(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        if (sideTabs) SideTabs(navController = navController, destination = destination)
+        Scaffold(
+            // weight(1f) — «займи всю ширину, что осталась после боковой панели»
+            modifier = Modifier.weight(1f),
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (showBar && !sideTabs) BottomTabs(navController = navController, destination = destination)
+            },
+            contentWindowInsets = screenInsets(sideTabs),
+        ) { padding ->
+            // padding — отступы, которые Scaffold просит соблюдать: снизу высота панели вкладок,
+            // сверху — строка состояния телефона. Каждый экран получает их как contentPadding
+            PlannerNavHost(navController = navController, padding = padding)
+        }
     }
 
     // Открыли из уведомления — перейти, куда оно ведёт. Перешли — сообщаем, что просьба выполнена
@@ -241,43 +275,19 @@ private fun SnackbarMessages(
     }
 }
 
-/** Нижняя панель с пятью вкладками. */
+/** Нижняя панель с пятью вкладками — в узком окне (телефон, который держат прямо). */
 @Composable
 private fun BottomTabs(navController: NavHostController, destination: NavDestination?) {
-    // Подписи — в одну строку и одного размера: с крупным шрифтом в настройках телефона или на узком
-    // экране «Тыдзень» иначе разрывался бы на «Тыдзен / ь». Не влезают — все чуть мельче (fittingStyle),
-    // но не мельче обычного размера. На очень узком экране, где не влезает и он, — многоточие.
     // Ширина одной вкладки — ширина окна на пять, минус поля по краям подписи
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val labelStyle = fittingStyle(
-        words = Tab.entries.map { stringResource(it.label) },
-        width = windowWidth / Tab.entries.size - 8.dp,
-        base = MaterialTheme.typography.labelMedium,
-    )
+    val labelStyle = tabLabelStyle(width = windowWidth() / Tab.entries.size - 8.dp)
     NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
         Tab.entries.forEach { tab ->
             val selected = destination.isInside(tab)
             NavigationBarItem(
                 selected = selected,
-                onClick = {
-                    val home = tab.home
-                    if (selected && home != null) {
-                        // Повторное нажатие на открытую вкладку «Списки», «Цели» или «Дневник» — назад к её первому экрану.
-                        // popBackStack(адрес, inclusive = false) убирает из истории всё,
-                        // что открыто поверх этого адреса, а сам адрес оставляет
-                        navController.popBackStack(home, inclusive = false)
-                    } else if (selected) {
-                        // Повторное нажатие на вкладку с одним экраном («Сегодня», «Неделя»): сообщаем
-                        // самому экрану через его savedStateHandle — «Неделя» вернётся к текущей неделе
-                        navController.currentBackStackEntry?.savedStateHandle?.set(Routes.TAB_RESELECTED, true)
-                    } else {
-                        navController.openTab(tab)
-                    }
-                },
+                onClick = { navController.onTabClick(tab, selected) },
                 icon = { Icon(tab.icon, null) },
-                label = {
-                    Text(stringResource(tab.label), style = labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
+                label = { TabLabel(tab, labelStyle) },
                 colors = NavigationBarItemDefaults.colors(
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -290,9 +300,98 @@ private fun BottomTabs(navController: NavHostController, destination: NavDestina
 }
 
 /**
+ * Боковая панель с теми же пятью вкладками — в широком окне (планшет, телефон боком).
+ * Ведёт себя так же, как нижняя: те же значки, подписи и повторное нажатие (см. [onTabClick]).
+ *
+ * windowInsets — от чего панели отступать: сверху и снизу от системных полос, а сбоку (Start —
+ * слева, в языках «справа налево» — справа) ещё и от выреза камеры и панели навигации, которые у
+ * телефона боком бывают как раз там. Экранам справа от панели этот отступ уже не нужен (см. [screenInsets]).
+ */
+@Composable
+private fun SideTabs(navController: NavHostController, destination: NavDestination?) {
+    // Панель шириной 80dp: подпись — не шире 72dp (поля по краям)
+    val labelStyle = tabLabelStyle(width = 72.dp)
+    NavigationRail(
+        containerColor = MaterialTheme.colorScheme.background,
+        windowInsets = systemInsets().only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
+    ) {
+        Tab.entries.forEach { tab ->
+            val selected = destination.isInside(tab)
+            NavigationRailItem(
+                selected = selected,
+                onClick = { navController.onTabClick(tab, selected) },
+                icon = { Icon(tab.icon, null) },
+                label = { TabLabel(tab, labelStyle) },
+                colors = NavigationRailItemDefaults.colors(
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    unselectedIconColor = PlannerTheme.paper.inkMuted,
+                    unselectedTextColor = PlannerTheme.paper.inkMuted,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * Размер подписей вкладок. Подписи — в одну строку и одного размера: с крупным шрифтом в настройках
+ * телефона или на узком экране «Тыдзень» иначе разрывался бы на «Тыдзен / ь». Не влезают в [width] —
+ * все чуть мельче (fittingStyle), но не мельче обычного размера. Не влезает и он — многоточие (см. [TabLabel]).
+ */
+@Composable
+private fun tabLabelStyle(width: Dp): TextStyle = fittingStyle(
+    words = Tab.entries.map { stringResource(it.label) },
+    width = width,
+    base = MaterialTheme.typography.labelMedium,
+)
+
+/** Подпись вкладки: одна строка, не влезла — многоточие. */
+@Composable
+private fun TabLabel(tab: Tab, style: TextStyle) {
+    Text(stringResource(tab.label), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/**
+ * Нажали на вкладку [tab] — в нижней или в боковой панели, поведение одно.
+ * @param selected эта вкладка уже открыта.
+ */
+private fun NavHostController.onTabClick(tab: Tab, selected: Boolean) {
+    val home = tab.home
+    if (selected && home != null) {
+        // Повторное нажатие на открытую вкладку «Списки», «Цели» или «Дневник» — назад к её первому экрану.
+        // popBackStack(адрес, inclusive = false) убирает из истории всё,
+        // что открыто поверх этого адреса, а сам адрес оставляет
+        popBackStack(home, inclusive = false)
+    } else if (selected) {
+        // Повторное нажатие на вкладку с одним экраном («Сегодня», «Неделя»): сообщаем
+        // самому экрану через его savedStateHandle — «Неделя» вернётся к текущей неделе
+        currentBackStackEntry?.savedStateHandle?.set(Routes.TAB_RESELECTED, true)
+    } else {
+        openTab(tab)
+    }
+}
+
+/**
+ * От чего отступать: системные полосы (строка состояния, панель навигации телефона) и вырез камеры.
+ * Вырез важен у телефона боком: он оказывается сбоку, и без отступа закрыл бы начало строк.
+ */
+@Composable
+private fun systemInsets(): WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
+/**
+ * Отступы для экранов (их Scaffold отдаёт экранам как contentPadding).
+ * Есть боковая панель — со стороны панели экрану отступать не надо: от выреза и системной панели
+ * уже отступила она сама. Иначе отступ посчитался бы дважды, и между панелью и экраном была бы щель.
+ */
+@Composable
+private fun screenInsets(sideTabs: Boolean): WindowInsets =
+    if (sideTabs) systemInsets().only(WindowInsetsSides.Vertical + WindowInsetsSides.End) else systemInsets()
+
+/**
  * Карта экранов: какой адрес какой функции соответствует.
  *
- * `composable("адрес") { ... }` — «когда открыт этот адрес, нарисуй это».
+ * `composable("адрес") { ... }` — «когда открыт этот адрес, нарисуй это». `page("адрес") { ... }` — то же,
+ * но в широком окне экран колонкой по центру (см. [page]); на всю ширину — только «Неделя».
  * Каждому экрану передаём, что делать при переходах (например, onBack = popBackStack) —
  * сами экраны про навигацию ничего не знают, так их проще переиспользовать и показывать в превью.
  */
@@ -303,7 +402,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
     // Открыть обзор недели — с карточки на «Сегодня» и с кнопки «Подвести неделю ›» на «Неделе»
     val openReview: (LocalDate) -> Unit = { weekStart -> navController.navigate(Routes.review(weekStart)) }
     NavHost(navController, startDestination = Tab.TODAY.route, modifier = Modifier.fillMaxSize()) {
-        composable(Tab.TODAY.route) {
+        page(Tab.TODAY.route) {
             TodayScreen(
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenHabits = { navController.navigate(Routes.HABITS) },
@@ -338,7 +437,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
 
         // Экран дня: адрес "day/{epochDay}". В arguments объясняем навигации, что в {epochDay}
         // лежит число (LongType) — тогда она сама вынет его из адреса "day/20720" и положит в entry.arguments
-        composable(
+        page(
             Routes.DAY,
             arguments = listOf(navArgument(Routes.ARG_EPOCH_DAY) { type = NavType.LongType }),
         ) { entry ->
@@ -354,7 +453,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
         // Вкладка «Списки» — вложенный граф: группа из двух экранов под одним адресом вкладки.
         // Нижняя панель считает вкладку открытой на обоих (см. isInside)
         navigation(route = Tab.LISTS.route, startDestination = Routes.LISTS_OVERVIEW) {
-            composable(Routes.LISTS_OVERVIEW) {
+            page(Routes.LISTS_OVERVIEW) {
                 ListsOverviewScreen(
                     onOpenList = { id -> navController.navigate(Routes.list(id)) },
                     onOpenGoal = openGoal,
@@ -363,7 +462,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
             }
             // id списка из адреса "list/4" навигация положит в аргумент listId,
             // а ListDetailViewModel достанет его через SavedStateHandle
-            composable(
+            page(
                 Routes.LIST_DETAIL,
                 arguments = listOf(navArgument(Routes.ARG_LIST_ID) { type = NavType.LongType }),
             ) {
@@ -377,13 +476,13 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
 
         // Вкладка «Цели» — тоже вложенный граф: все цели и экран одной цели
         navigation(route = Tab.GOALS.route, startDestination = Routes.GOALS_OVERVIEW) {
-            composable(Routes.GOALS_OVERVIEW) {
+            page(Routes.GOALS_OVERVIEW) {
                 GoalsScreen(
                     onOpenGoal = openGoal,
                     contentPadding = padding,
                 )
             }
-            composable(
+            page(
                 Routes.GOAL_DETAIL,
                 arguments = listOf(navArgument(Routes.ARG_GOAL_ID) { type = NavType.LongType }),
             ) {
@@ -395,7 +494,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
         // Каждый экран — внутри DiaryLockGate: если дневник закрыт отпечатком, вместо экрана «Дневник закрыт»
         navigation(route = Tab.DIARY.route, startDestination = Routes.DIARY_TODAY) {
             val openDiaryDay: (LocalDate) -> Unit = { date -> navController.navigate(Routes.diaryDay(date)) }
-            composable(Routes.DIARY_TODAY) {
+            page(Routes.DIARY_TODAY) {
                 DiaryLockGate(contentPadding = padding) {
                     DiaryDayScreen(
                         contentPadding = padding,
@@ -403,7 +502,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                     )
                 }
             }
-            composable(Routes.DIARY_FEED) {
+            page(Routes.DIARY_FEED) {
                 DiaryLockGate(contentPadding = padding) {
                     DiaryFeedScreen(
                         onBack = navController::popBackStack,
@@ -413,7 +512,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 }
             }
             // Дату из адреса "diary/day/20720" DiaryDayViewModel достанет сама, через SavedStateHandle
-            composable(
+            page(
                 Routes.DIARY_DAY,
                 arguments = listOf(navArgument(Routes.ARG_EPOCH_DAY) { type = NavType.LongType }),
             ) {
@@ -423,18 +522,18 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
             }
         }
 
-        composable(Routes.SETTINGS) {
+        page(Routes.SETTINGS) {
             SettingsScreen(
                 onBack = navController::popBackStack,
                 onOpenReliability = { navController.navigate(Routes.REMINDER_RELIABILITY) },
                 contentPadding = padding,
             )
         }
-        composable(Routes.HABITS) {
+        page(Routes.HABITS) {
             HabitsScreen(onBack = navController::popBackStack, contentPadding = padding)
         }
         // Неделю из адреса "review/20800" ReviewViewModel достанет сама, через SavedStateHandle
-        composable(
+        page(
             Routes.REVIEW,
             arguments = listOf(navArgument(Routes.ARG_EPOCH_DAY) { type = NavType.LongType }),
         ) {
@@ -457,7 +556,7 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 contentPadding = padding,
             )
         }
-        composable(Routes.REMINDER_RELIABILITY) {
+        page(Routes.REMINDER_RELIABILITY) {
             ReliabilityScreen(onBack = navController::popBackStack, contentPadding = padding)
         }
     }
@@ -490,4 +589,20 @@ private fun NavController.openTab(tab: Tab, restore: Boolean = true) {
         launchSingleTop = true
         restoreState = restore
     }
+}
+
+/**
+ * Экран-«страница»: то же, что composable(адрес), только экран — колонкой не шире PageMaxWidth
+ * по центру окна (см. PageWidth). Так — все экраны, кроме «Недели»: ей на широком экране нужна
+ * вся ширина под разворот.
+ *
+ * NavGraphBuilder — тот, кто «строит карту» внутри NavHost { … }; функция-расширение для него
+ * позволяет писать там page(…) так же, как composable(…).
+ */
+private fun NavGraphBuilder.page(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    composable(route, arguments) { entry -> PageWidth { content(entry) } }
 }

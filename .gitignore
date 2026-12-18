@@ -5,6 +5,10 @@ build/
 captures/
 # Подписанные APK/AAB, которые Android Studio кладёт в app/release (Build → Generate Signed Bundle)
 /app/release/
+# У нас два варианта (play и rustore) — тогда Android Studio кладёт их в другие папки
+# (app/play/release, app/playRelease и т.п.). Сами файлы приложения в репозитории не нужны нигде.
+*.apk
+*.aab
 # Дампы памяти из профайлера
 *.hprof
 
@@ -14,6 +18,11 @@ local.properties
 .idea/
 *.iml
 .DS_Store
+# Служебные файлы Windows-проводника (эскизы картинок, настройки вида папки)
+Thumbs.db
+desktop.ini
+# Личные настройки Claude Code для этого проекта (разрешения на этом компьютере)
+.claude/settings.local.json
 
 # --- Секреты: никогда не выкладывать ---
 # Ключ подписи релиза. Потеряете или выложите — обновить приложение в магазине будет нельзя / сможет кто угодно

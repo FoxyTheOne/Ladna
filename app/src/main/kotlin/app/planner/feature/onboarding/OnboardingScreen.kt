@@ -44,6 +44,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.planner.R
 import app.planner.common.NextButton
+import app.planner.common.PageWidth
 import app.planner.common.RestoreConfirmDialog
 import app.planner.common.rememberRestorePicker
 import app.planner.core.designsystem.component.DashedRule
@@ -69,7 +70,8 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
     val pendingRestore by viewModel.pendingRestore.collectAsStateWithLifecycle()
     val pickRestoreFile = rememberRestorePicker(viewModel::readForRestore)
 
-    OnboardingContent(onRestore = pickRestoreFile, onFinish = viewModel::finish)
+    // На планшете — колонкой по центру, а не строками во всю ширину (см. PageWidth)
+    PageWidth { OnboardingContent(onRestore = pickRestoreFile, onFinish = viewModel::finish) }
 
     pendingRestore?.let { snapshot ->
         RestoreConfirmDialog(snapshot, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::cancelRestore)
