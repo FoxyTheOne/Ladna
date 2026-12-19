@@ -179,7 +179,7 @@ fun SettingsScreen(
         onOpenNotifications = { context.startActivity(ReminderHealth.notificationSettings(context)) },
         onOpenChannel = { context.startActivity(ReminderHealth.channelSettings(context, it)) },
         onExport = {
-            confirmIfDiaryLocked(exportTitle) { exportLauncher.launch("planner-${LocalDate.now()}.json") }
+            confirmIfDiaryLocked(exportTitle) { exportLauncher.launch("ladna-${LocalDate.now()}.json") }
         },
         onImport = { confirmIfDiaryLocked(importTitle, pickRestoreFile) },
         onDonate = { uriHandler.openUri(DONATE_URL) },

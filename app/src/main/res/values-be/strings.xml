@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Беларуская мова, афіцыйны правапіс -->
 <resources>
-    <string name="app_name">Планер</string>
+    <string name="app_name">Ладна</string>
 
     <string name="nav_today">Сёння</string>
     <string name="nav_week">Тыдзень</string>

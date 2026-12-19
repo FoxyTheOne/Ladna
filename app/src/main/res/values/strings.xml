@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Planner</string>
+    <!-- Название приложения: «Ладна» (бел. «ладно, складно, всё в порядке»). На всех языках одно имя, латиницей Ladna -->
+    <string name="app_name">Ladna</string>
 
     <!-- Навигация -->
     <string name="nav_today">Today</string>
