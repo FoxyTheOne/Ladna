@@ -1,32 +1,35 @@
 [versions]
-# compileSdk 36: Compose BOM новее 2026.06 требует SDK 37 — обновим вместе с Android Studio.
-# AGP 9.2 — последняя версия, которую поддерживает установленная Android Studio.
+# Обновлено 2026-12-19 (Android Studio 2026.1.4). Как проверить, что есть новее: страница библиотеки
+# на developer.android.com/jetpack/androidx/versions или подсказка Студии (жёлтая подсветка версии).
+# AGP 9.4.1 — последняя версия, которую поддерживает эта Android Studio (9.5 — уже для следующей Студии).
 # С AGP 9 Kotlin встроен в Android Gradle plugin.
-agp = "9.2.1"
+agp = "9.4.1"
+# Kotlin остаётся 2.3.x: в Android Studio встроен 2.3.10, и библиотеки, собранные новым Kotlin 2.4–2.5,
+# Студия может подчёркивать красным. Переходить на 2.4+ — вместе со Студией, где он встроен
 kotlin = "2.3.21"
-ksp = "2.3.12"
-hilt = "2.60.1"
+ksp = "2.3.16"
+hilt = "2.61"
 room = "2.8.5"
-composeBom = "2026.06.01"
-activityCompose = "1.13.0"
-lifecycle = "2.10.0"
-navigation = "2.9.8"
-hiltAndroidx = "1.3.0"
-datastore = "1.2.1"
-# 1.11 собрана под Kotlin 2.3.20, а в Android Studio встроен 2.3.10 — Студия красным подчёркивала @Serializable.
+composeBom = "2026.12.00"
+activityCompose = "1.13.1"
+lifecycle = "2.11.1"
+navigation = "2.10.2"
+hiltAndroidx = "1.4.0"
+datastore = "1.3.0"
+# 1.11 и новее собраны под Kotlin 2.3.20+, а в Android Studio встроен 2.3.10 — Студия красным подчёркивала @Serializable.
 # 1.10 собрана под Kotlin 2.3.0 и подходит и Студии, и Gradle. Обновим вместе с Android Studio.
 serialization = "1.10.0"
-coroutines = "1.10.2"
-# Перетаскивание строк в LazyColumn (шаги цели). Apache 2.0 — нужен экран лицензий перед выпуском
+coroutines = "1.11.0"
+# Перетаскивание строк в LazyColumn (шаги цели). Apache 2.0 — указать на странице лицензий перед выпуском
 reorderable = "3.1.0"
 # Виджет на рабочем столе (Jetpack Glance — «Compose для виджетов»)
 glance = "1.2.0"
-coreKtx = "1.18.0"
+coreKtx = "1.20.0"
 splashscreen = "1.2.0"
 # Блокировка дневника: системное окно «отпечаток или пароль телефона» (BiometricPrompt).
 # Ему нужно окно-FragmentActivity, поэтому и fragment — явно, свежей версии
 biometric = "1.4.0"
-fragment = "1.9.1"
+fragment = "1.9.2"
 junit = "4.13.2"
 # Инструментальные тесты (запускаются на эмуляторе): тест миграций базы
 androidxTestRunner = "1.7.0"

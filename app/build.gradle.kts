@@ -18,10 +18,12 @@ val appLocalesJavaArray = appLocales.joinToString(prefix = "{", postfix = "}") {
 
 android {
     namespace = "app.planner"
-    // 36.1 — «младшее» обновление Android 16 (SDK 36): его требует androidx.biometric 1.4.0 (блокировка дневника).
-    // Библиотеки ядра и дизайна остаются на 36 — им новые функции не нужны
+    // compileSdk — с какой версией Android собирается код: какие функции системы видны компилятору.
+    // 37.1 — «младшее» обновление Android 17 (SDK 37). Его требует Compose 1.13 (BOM 2026.12),
+    // а androidx.core 1.20 — хотя бы 37. Во всех модулях одна и та же версия — так проще не запутаться.
+    // minorApiLevel — номер «младшего» обновления: release(37) { minorApiLevel = 1 } — это 37.1
     compileSdk {
-        version = release(36) { minorApiLevel = 1 }
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
@@ -34,7 +36,10 @@ android {
         // пользователь его не видит, и он может отличаться от applicationId.
         applicationId = "io.github.foxytheone.planner"
         minSdk = 26
-        targetSdk = 36
+        // targetSdk — под какую версию Android приложение проверено: система включает для него новые правила
+        // этой версии. Google Play требует не старше примерно года от последней версии Android.
+        // 37 — Android 17. Проверено на эмуляторе Pixel_9 (2026-12-19): напоминания с кнопками, виджет, шторки, поворот
+        targetSdk = 37
         versionCode = 1
         versionName = "0.1"
 

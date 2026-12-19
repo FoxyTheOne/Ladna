@@ -111,6 +111,7 @@
 | Смахивание строки влево и вправо — разные действия                                     | `feature/today/TodayScreen.kt` (`SwipeToDismissBox`)                      |
 | Перетаскивание строк в LazyColumn, в том числе между группами                          | `common/DragOrder.kt` (библиотека Reorderable)                            |
 | Одна шторка «Добавить» с вкладками на всех экранах                                     | `common/AddSheet.kt`                                                      |
+| Шторка снизу, которая открывается сразу целиком, без «полуоткрытого» положения         | `common/SheetState.kt`                                                    |
 | Редакторы на одних и тех же строках-кирпичиках                                         | `common/TaskEditorSheet.kt`, `common/DayTimeRows.kt`, `common/RuleRow.kt` |
 | Сохранить черновик шторки при повороте экрана (`rememberSaveable` со своим `Saver`)    | `common/Savers.kt`                                                        |
 | Знакомство с приложением: страницы, которые листаются пальцем                          | `feature/onboarding/OnboardingScreen.kt` (`HorizontalPager`)              |

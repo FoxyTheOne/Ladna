@@ -5,7 +5,10 @@ plugins {
 
 android {
     namespace = "app.planner.core.designsystem"
-    compileSdk = 36
+    // Тот же SDK, что в app (там объяснено, почему 37.1)
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 26
