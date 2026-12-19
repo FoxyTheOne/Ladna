@@ -189,7 +189,6 @@
     <string name="import_confirm_action">Аднавіць</string>
     <string name="support_text">Праграма цалкам бясплатная і без рэкламы. Калі яна вам дапамагае, буду рада падтрымцы:</string>
     <string name="support_link">Падтрымаць праект (Boosty)</string>
-    <string name="backup_drive_soon">Копія на Google Дыск з\'явіцца ў адным з наступных абнаўленняў.</string>
 
     <string name="cd_add_task">Дадаць задачу</string>
     <string name="cd_add_to_day">Дадаць на %s</string>
@@ -603,6 +602,7 @@
     <string name="diary_lock_title">Закрываць дзённік</string>
     <string name="diary_lock_hint">Адбіткам пальца або паролем тэлефона. Закрываецца сам, калі гасне экран або вы выходзіце з праграмы больш чым на хвіліну. Закрыць адразу — замок у дзённіку</string>
     <string name="diary_lock_unavailable">Спачатку ўключыце блакіроўку экрана ў тэлефоне</string>
+    <string name="diary_lock_no_screen_lock">Не закрываецца: у тэлефоне няма блакіроўкі экрана. Націсніце, каб уключыць</string>
     <string name="diary_lock_confirm">Пацвердзіце, што гэта вы</string>
     <string name="diary_lock_backup">У копіі ёсць і дзённік. Пацвердзіце, што гэта вы</string>
     <string name="diary_locked">Дзённік закрыты</string>

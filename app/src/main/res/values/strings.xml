@@ -195,7 +195,6 @@
     <string name="import_confirm_action">Restore</string>
     <string name="support_text">The app is completely free and has no ads. If it helps you, I\'d be glad of your support:</string>
     <string name="support_link">Support the project (Boosty)</string>
-    <string name="backup_drive_soon">Google Drive backup is coming in a later update.</string>
 
     <!-- Скоро -->
 
@@ -579,6 +578,7 @@
     <string name="diary_lock_title">Lock the diary</string>
     <string name="diary_lock_hint">With your fingerprint or phone screen lock. Locks by itself when the screen goes off or you leave the app for more than a minute. To lock right away, tap the lock in the diary</string>
     <string name="diary_lock_unavailable">First set a screen lock on your phone</string>
+    <string name="diary_lock_no_screen_lock">Not locking: your phone has no screen lock. Tap to set one</string>
     <string name="diary_lock_confirm">Confirm it’s you</string>
     <string name="diary_lock_backup">The backup includes your diary. Confirm it’s you</string>
     <string name="diary_locked">The diary is locked</string>

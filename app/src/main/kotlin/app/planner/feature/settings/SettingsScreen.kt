@@ -513,12 +513,6 @@ fun SettingsContent(
             ActionRow(Icons.Outlined.FileUpload, stringResource(R.string.export_file), onExport)
             DashedRule()
             ActionRow(Icons.Outlined.FileDownload, stringResource(R.string.import_file), onImport)
-            Text(
-                stringResource(R.string.backup_drive_soon),
-                color = paper.inkMuted,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 8.dp),
-            )
             // Только пока есть что удалять: примеры удалили или все поправили под себя — строка исчезает
             if (hasSamples) {
                 DashedRule(Modifier.padding(top = 8.dp))
@@ -661,8 +655,13 @@ private fun SoundRow(
  *
  * Нет блокировки экрана на телефоне ([available] = false) и дневник не закрыт — переключателя нет,
  * подпись «Сначала включите блокировку экрана в телефоне», тап ведёт в настройки телефона ([onOpenScreenLock]).
- * Если же дневник уже был закрыт, а блокировку экрана потом сняли, — выключить можно без подтверждения
- * (подтверждать нечем), иначе настройка «застряла» бы включённой.
+ *
+ * Если же замок уже был включён, а блокировку экрана потом сняли, — дневник открыт без проверки
+ * (проверять нечем, см. DiaryLockGate). Чтобы человек понял почему, подпись меняется на
+ * «Не закрывается: в телефоне нет блокировки экрана. Нажмите, чтобы включить», и тап по строке ведёт
+ * в настройки телефона. Переключатель остаётся: выключить замок можно без подтверждения
+ * (подтверждать нечем), иначе настройка «застряла» бы включённой. Вернули блокировку экрана —
+ * дневник снова закрывается, ничего перенастраивать не нужно.
  */
 @Composable
 private fun DiaryLockRow(
@@ -671,12 +670,15 @@ private fun DiaryLockRow(
     onToggle: (Boolean) -> Unit,
     onOpenScreenLock: () -> Unit,
 ) {
-    if (!available && !on) {
+    if (!available) {
         NotificationRow(
             icon = Icons.Outlined.Lock,
             title = stringResource(R.string.diary_lock_title),
-            subtitle = stringResource(R.string.diary_lock_unavailable),
+            subtitle = stringResource(if (on) R.string.diary_lock_no_screen_lock else R.string.diary_lock_unavailable),
             onClick = onOpenScreenLock,
+            // Переключатель — только у включённого замка, чтобы его можно было выключить; null — без переключателя
+            checked = if (on) true else null,
+            onCheckedChange = onToggle,
         )
         return
     }

@@ -188,7 +188,6 @@
     <string name="import_confirm_action">Восстановить</string>
     <string name="support_text">Приложение полностью бесплатное и без рекламы. Если оно вам помогает, буду рада поддержке:</string>
     <string name="support_link">Поддержать проект (Boosty)</string>
-    <string name="backup_drive_soon">Копия на Google Диск появится в одном из следующих обновлений.</string>
 
     <string name="cd_add_task">Добавить задачу</string>
     <string name="cd_add_to_day">Добавить на %s</string>
@@ -602,6 +601,7 @@
     <string name="diary_lock_title">Закрывать дневник</string>
     <string name="diary_lock_hint">Отпечатком или паролем телефона. Закрывается сам, когда гаснет экран или вы выходите из приложения больше чем на минуту. Закрыть сразу — замок в дневнике</string>
     <string name="diary_lock_unavailable">Сначала включите блокировку экрана в телефоне</string>
+    <string name="diary_lock_no_screen_lock">Не закрывается: в телефоне нет блокировки экрана. Нажмите, чтобы включить</string>
     <string name="diary_lock_confirm">Подтвердите, что это вы</string>
     <string name="diary_lock_backup">В копии есть и дневник. Подтвердите, что это вы</string>
     <string name="diary_locked">Дневник закрыт</string>
