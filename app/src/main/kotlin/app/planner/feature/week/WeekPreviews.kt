@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import app.planner.common.DateTexts
 import app.planner.common.dayItems
 import app.planner.core.designsystem.preview.PlannerScreenPreviews
+import app.planner.core.designsystem.preview.PlannerTabletPreviews
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.model.TaskStatus
@@ -54,6 +55,20 @@ private fun WeekPreview() {
 @PlannerScreenPreviews
 @Composable
 private fun WeekPlanningPreview() {
+    PlannerTheme { WeekForPreview(planning = true, selected = SampleData.forgotten) }
+}
+
+/** Широкий экран: разворот — слева первые четыре дня, справа остальные три и «Подвести неделю ›». */
+@PlannerTabletPreviews
+@Composable
+private fun WeekSpreadPreview() {
+    PlannerTheme { WeekForPreview(planning = false) }
+}
+
+/** Широкий экран в режиме планирования: лоток не внизу, а колонкой справа от разворота. */
+@PlannerTabletPreviews
+@Composable
+private fun WeekSpreadPlanningPreview() {
     PlannerTheme { WeekForPreview(planning = true, selected = SampleData.forgotten) }
 }
 

@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
@@ -50,16 +52,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.DragAndDropTransferData
 import androidx.compose.ui.draganddrop.mimeTypes
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +78,7 @@ import app.planner.common.EditorTargetSaver
 import app.planner.common.SlotSaver
 import app.planner.common.TaskEditorSheet
 import app.planner.common.TaskSaver
+import app.planner.common.WideWindowWidth
 import app.planner.common.fitsOnOneLine
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.designsystem.theme.SerifFamily
@@ -86,7 +92,7 @@ import java.time.LocalDate
  *
  * - Тап по названию дня — почасовая шкала этого дня ([DayScreen]).
  * - «+» у дня — шторка «Новая | Из списков»: выбранная задача сразу встаёт на этот день.
- * - Кнопка с календариком в шапке — режим планирования: внизу появляется лоток
+ * - Кнопка с календариком в шапке — режим планирования: внизу (на широком экране — справа) появляется лоток
  *   с незавершённым и задачами из списков, их можно перетащить на день
  *   (или нажать на задачу, а потом на день — для тех, кому неудобно тянуть).
  * - Улистали на другую неделю — под шапкой кнопка «К этой неделе». Вернуться можно и
@@ -196,6 +202,12 @@ fun WeekScreen(
  * Рисующая часть «Недели»: только разметка, без ViewModel и шторок.
  * Режим планирования и выбранная в лотке задача приходят параметрами,
  * поэтому превью может показать и обычный вид, и режим планирования (см. `WeekPreviews.kt`).
+ *
+ * Раскладка зависит от ширины, которая досталась «Неделе»:
+ * - узко (телефон прямо) — дни сверху вниз, лоток планирования внизу;
+ * - широко (планшет, телефон боком) — разворот ежедневника: на левой странице первые четыре дня,
+ *   на правой — остальные три ([WeekSpread]); лоток — колонкой справа от разворота.
+ *   Если с лотком места на две страницы не хватает, дни встают одной колонкой.
  */
 @Composable
 fun WeekContent(
@@ -216,67 +228,178 @@ fun WeekContent(
     onSelectFromTray: (Task) -> Unit,
     onOpenReview: (weekStart: LocalDate) -> Unit = {},
 ) {
-    Column(
+    // Один день — одна и та же функция и в столбике, и на развороте; меняется только то, куда её поставить.
+    // Это «composable-лямбда»: кусок разметки, который можно передать дальше и нарисовать там
+    val dayBlock: @Composable (LocalDate) -> Unit = { day ->
+        DayBlock(
+            day = day,
+            isToday = day == state.today,
+            items = state.itemsByDay[day].orEmpty(),
+            state = state,
+            planning = planning,
+            onOpenDay = { onOpenDay(day) },
+            onAdd = { onAdd(day) },
+            onToggle = onToggle,
+            onCompleteOccurrence = onCompleteOccurrence,
+            onEdit = onEdit,
+            onDrop = { taskId -> onDrop(taskId, day) },
+            // Выбрали задачу в лотке — тап по дню ставит её туда
+            onTapInPlanning = selectedFromTray?.let { task -> { onDrop(task.id, day) } },
+        )
+    }
+    // «Подвести неделю ›» — после последнего дня, где неделя «заканчивается». Только у текущей и
+    // прошлой недели (подводят показанную, планируют следующую за ней) и не в режиме планирования
+    val thisWeekStart = DateTexts.startOfWeek(state.today)
+    val showReview = !planning && (state.weekStart == thisWeekStart || state.weekStart == thisWeekStart.minusWeeks(1))
+    val reviewButton: @Composable () -> Unit = {
+        TextButton(onClick = { onOpenReview(state.weekStart) }) {
+            Text(stringResource(R.string.review_open))
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+        }
+    }
+
+    // Лоток планирования — справа от дней или под ними (atSide); остальное у него одно и то же
+    val tray: @Composable (atSide: Boolean, modifier: Modifier) -> Unit = { atSide, modifier ->
+        PlanningTray(
+            overdue = state.overdue,
+            unscheduled = state.unscheduled,
+            selected = selectedFromTray,
+            onSelect = onSelectFromTray,
+            atSide = atSide,
+            modifier = modifier,
+        )
+    }
+
+    // BoxWithConstraints даёт ширину, которая досталась «Неделе» (maxWidth): без боковой панели вкладок
+    // и системных отступов. По ней и решаем, как раскладывать
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .padding(contentPadding)
     ) {
-        WeekHeader(
-            weekStart = state.weekStart,
-            today = state.today,
-            planning = planning,
-            onPrev = onPrev,
-            onNext = onNext,
-            onThisWeek = onThisWeek,
-            onTogglePlanning = onTogglePlanning,
-        )
-        // Своя прокрутка у каждой недели: перелистнули (или пришли планировать из обзора) — новая неделя
-        // открывается с первого дня, а не там, докуда прокрутили прошлую. key(неделя) — новая неделя,
-        // новое состояние; после поворота экрана неделя та же, и прокрутка сохраняется
-        val listState = key(state.weekStart) { rememberLazyListState() }
-        LazyColumn(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            state = listState,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            items(state.days, key = { it.toEpochDay() }) { day ->
-                DayBlock(
-                    day = day,
-                    isToday = day == state.today,
-                    items = state.itemsByDay[day].orEmpty(),
-                    state = state,
-                    planning = planning,
-                    onOpenDay = { onOpenDay(day) },
-                    onAdd = { onAdd(day) },
-                    onToggle = onToggle,
-                    onCompleteOccurrence = onCompleteOccurrence,
-                    onEdit = onEdit,
-                    onDrop = { taskId -> onDrop(taskId, day) },
-                    // Выбрали задачу в лотке — тап по дню ставит её туда
-                    onTapInPlanning = selectedFromTray?.let { task -> { onDrop(task.id, day) } },
-                )
-            }
-            // «Подвести неделю ›» — после последнего дня, где неделя «заканчивается». Только у текущей и
-            // прошлой недели (подводят показанную, планируют следующую за ней) и не в режиме планирования
-            val thisWeekStart = DateTexts.startOfWeek(state.today)
-            if (!planning && (state.weekStart == thisWeekStart || state.weekStart == thisWeekStart.minusWeeks(1))) {
-                item(key = "review") {
-                    TextButton(onClick = { onOpenReview(state.weekStart) }) {
-                        Text(stringResource(R.string.review_open))
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
-                    }
+        val trayAtSide = maxWidth >= WideWindowWidth
+        val daysWidth = if (planning && trayAtSide) maxWidth - SideTrayWidth else maxWidth
+        val spread = daysWidth >= SpreadMinWidth
+        Column(Modifier.fillMaxSize()) {
+            WeekHeader(
+                weekStart = state.weekStart,
+                today = state.today,
+                planning = planning,
+                onPrev = onPrev,
+                onNext = onNext,
+                onThisWeek = onThisWeek,
+                onTogglePlanning = onTogglePlanning,
+            )
+            Row(Modifier.weight(1f)) {
+                val daysModifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                if (spread) {
+                    WeekSpread(state.weekStart, state.days, dayBlock, showReview, reviewButton, daysModifier)
+                } else {
+                    WeekColumn(state.weekStart, state.days, dayBlock, showReview, reviewButton, daysModifier)
+                }
+                if (planning && trayAtSide) {
+                    tray(
+                        true,
+                        Modifier
+                            .width(SideTrayWidth)
+                            .fillMaxHeight(),
+                    )
                 }
             }
+            if (planning && !trayAtSide) tray(false, Modifier)
         }
-        if (planning) {
-            PlanningTray(
-                overdue = state.overdue,
-                unscheduled = state.unscheduled,
-                selected = selectedFromTray,
-                onSelect = onSelectFromTray,
-            )
+    }
+}
+
+/** Ширина лотка планирования, когда он стоит справа от дней. */
+private val SideTrayWidth = 280.dp
+
+/** С какой ширины дни встают разворотом: две страницы, каждая не уже 260dp — задачи ещё читаются целиком. */
+private val SpreadMinWidth = 520.dp
+
+/**
+ * Дни сверху вниз — как на телефоне. LazyColumn рисует только видимые дни.
+ *
+ * Своя прокрутка у каждой недели: перелистнули (или пришли планировать из обзора) — новая неделя
+ * открывается с первого дня, а не там, докуда прокрутили прошлую. key(неделя) — новая неделя,
+ * новое состояние; после поворота экрана неделя та же, и прокрутка сохраняется.
+ */
+@Composable
+private fun WeekColumn(
+    weekStart: LocalDate,
+    days: List<LocalDate>,
+    dayBlock: @Composable (LocalDate) -> Unit,
+    showReview: Boolean,
+    reviewButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = key(weekStart) { rememberLazyListState() }
+    LazyColumn(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        state = listState,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier,
+    ) {
+        items(days, key = { it.toEpochDay() }) { day -> dayBlock(day) }
+        if (showReview) item(key = "review") { reviewButton() }
+    }
+}
+
+/**
+ * Разворот ежедневника: левая страница — первые четыре дня недели, правая — остальные три
+ * и «Подвести неделю ›» под ними. Между страницами — тонкая линия, как сгиб тетради.
+ *
+ * Обе страницы прокручиваются вместе, как один лист: verticalScroll у общего ряда.
+ * Дней всего семь, поэтому здесь не LazyColumn, а обычные Column — рисуются все сразу.
+ * Прокрутка своя у каждой недели — так же, как в [WeekColumn].
+ */
+@Composable
+private fun WeekSpread(
+    weekStart: LocalDate,
+    days: List<LocalDate>,
+    dayBlock: @Composable (LocalDate) -> Unit,
+    showReview: Boolean,
+    reviewButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scroll = key(weekStart) { rememberScrollState() }
+    val spine = PlannerTheme.paper.rule
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(SpreadGap),
+        modifier = modifier
+            .verticalScroll(scroll)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            // drawBehind рисует под содержимым: вертикальная линия ровно посередине ряда — в промежутке между страницами
+            .drawBehind {
+                val x = size.width / 2
+                drawLine(spine, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+            },
+    ) {
+        // take(4) — первые четыре дня, drop(4) — всё, что после них
+        SpreadPage(days.take(4), dayBlock, Modifier.weight(1f))
+        SpreadPage(days.drop(4), dayBlock, Modifier.weight(1f)) {
+            if (showReview) reviewButton()
         }
+    }
+}
+
+/** Промежуток между страницами разворота; посередине него — линия сгиба. */
+private val SpreadGap = 32.dp
+
+/** Одна страница разворота: дни друг под другом и, если нужно, что-то после них ([footer]). */
+@Composable
+private fun SpreadPage(
+    days: List<LocalDate>,
+    dayBlock: @Composable (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+    footer: @Composable () -> Unit = {},
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier) {
+        // key(день) — Compose узнаёт каждый день при перерисовке и не путает их состояние (подсветку перетаскивания)
+        days.forEach { day -> key(day.toEpochDay()) { dayBlock(day) } }
+        footer()
     }
 }
 
@@ -502,88 +625,138 @@ private fun DayBlock(
 }
 
 /**
- * Лоток режима планирования: вкладки «Незавершённое» и «Из списков».
+ * Лоток режима планирования: «Незавершённое» и «Из списков».
  * Задачу можно зажать и перетащить на день (dragAndDropSource начинает перетаскивание
  * по долгому нажатию) или просто нажать, чтобы выбрать, а потом нажать на день.
+ *
+ * @param atSide лоток стоит справа от дней (широкий экран). Тогда он во всю высоту, и оба раздела
+ *   идут друг под другом, без вкладок: в узкой колонке две вкладки не помещаются («Незавершённое»
+ *   с крупным шрифтом рвалось посреди слова), а места по высоте хватает. Внизу (узкий экран) —
+ *   вкладками и не выше 180dp, чтобы дни оставались видны.
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PlanningTray(
     overdue: List<Task>,
     unscheduled: List<Task>,
     selected: Task?,
     onSelect: (Task) -> Unit,
+    atSide: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    val paper = PlannerTheme.paper
-    var tab by rememberSaveable { mutableIntStateOf(if (overdue.isNotEmpty()) 0 else 1) }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
-        Column {
-            PrimaryTabRow(
-                selectedTabIndex = tab,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp, modifier = modifier) {
+        if (atSide) {
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 8.dp),
             ) {
-                Tab(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    text = { Text(stringResource(R.string.planning_tray_overdue, overdue.size)) })
-                Tab(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    text = { Text(stringResource(R.string.pick_tab_lists)) })
+                TraySectionTitle(stringResource(R.string.planning_tray_overdue, overdue.size))
+                TrayChips(overdue, selected, onSelect)
+                TraySectionTitle(stringResource(R.string.pick_tab_lists))
+                TrayChips(unscheduled, selected, onSelect)
             }
-            val items = if (tab == 0) overdue else unscheduled
-            if (items.isEmpty()) {
-                Text(
-                    stringResource(R.string.planning_tray_empty),
-                    color = paper.inkMuted,
-                    modifier = Modifier.padding(16.dp)
-                )
-            } else {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+        } else {
+            var tab by rememberSaveable { mutableIntStateOf(if (overdue.isNotEmpty()) 0 else 1) }
+            Column {
+                PrimaryTabRow(
+                    selectedTabIndex = tab,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Tab(
+                        selected = tab == 0,
+                        onClick = { tab = 0 },
+                        text = { Text(stringResource(R.string.planning_tray_overdue, overdue.size)) })
+                    Tab(
+                        selected = tab == 1,
+                        onClick = { tab = 1 },
+                        text = { Text(stringResource(R.string.pick_tab_lists)) })
+                }
+                TrayChips(
+                    tasks = if (tab == 0) overdue else unscheduled,
+                    selected = selected,
+                    onSelect = onSelect,
                     modifier = Modifier
                         .heightIn(max = 180.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(12.dp),
-                ) {
-                    items.forEach { task ->
-                        val isSelected = selected?.id == task.id
-                        val shape = RoundedCornerShape(16.dp)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .background(
-                                    if (isSelected) MaterialTheme.colorScheme.primaryContainer else paper.paper,
-                                    shape
-                                )
-                                .border(
-                                    0.5.dp,
-                                    if (isSelected) paper.timeAccent else MaterialTheme.colorScheme.outline,
-                                    shape
-                                )
-                                // Долгое нажатие начинает перетаскивание, обычный тап — выбор
-                                .dragAndDropSource { _ ->
-                                    DragAndDropTransferData(
-                                        ClipData.newPlainText(
-                                            "task",
-                                            task.id.toString()
-                                        )
-                                    )
-                                }
-                                .clickable { onSelect(task) }
-                                .semantics { contentDescription = task.title }
-                                .padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-                        ) {
-                            Icon(Icons.Outlined.DragIndicator, null, tint = paper.inkFaint)
-                            Text(
-                                task.title,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1
+                        .verticalScroll(rememberScrollState()),
+                )
+            }
+        }
+    }
+}
+
+/** Заголовок раздела в лотке сбоку — вместо вкладки. */
+@Composable
+private fun TraySectionTitle(text: String) {
+    Text(
+        text,
+        color = PlannerTheme.paper.inkMuted,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
+    )
+}
+
+/**
+ * Задачи лотка «фишками», которые переносятся на новую строку, когда не влезают (FlowRow).
+ * Пусто — «Здесь пусто». Выбранная тапом задача ([selected]) подсвечена.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun TrayChips(
+    tasks: List<Task>,
+    selected: Task?,
+    onSelect: (Task) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val paper = PlannerTheme.paper
+    if (tasks.isEmpty()) {
+        Text(
+            stringResource(R.string.planning_tray_empty),
+            color = paper.inkMuted,
+            modifier = modifier.padding(16.dp)
+        )
+        return
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.padding(12.dp),
+    ) {
+        tasks.forEach { task ->
+            val isSelected = selected?.id == task.id
+            val shape = RoundedCornerShape(16.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .background(
+                        if (isSelected) MaterialTheme.colorScheme.primaryContainer else paper.paper,
+                        shape
+                    )
+                    .border(
+                        0.5.dp,
+                        if (isSelected) paper.timeAccent else MaterialTheme.colorScheme.outline,
+                        shape
+                    )
+                    // Долгое нажатие начинает перетаскивание, обычный тап — выбор
+                    .dragAndDropSource { _ ->
+                        DragAndDropTransferData(
+                            ClipData.newPlainText(
+                                "task",
+                                task.id.toString()
                             )
-                        }
+                        )
                     }
-                }
+                    .clickable { onSelect(task) }
+                    .semantics { contentDescription = task.title }
+                    .padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            ) {
+                Icon(Icons.Outlined.DragIndicator, null, tint = paper.inkFaint)
+                Text(
+                    task.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    // Длинное название в узком лотке — с многоточием, а не обрезанное на полуслове
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

@@ -37,3 +37,18 @@ annotation class PlannerPreviews
     uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
 )
 annotation class PlannerScreenPreviews
+
+/**
+ * Размером с планшет, повёрнутый боком, — для экранов, которые на широком экране раскладываются иначе
+ * (например, «Неделя» встаёт разворотом). Боковой панели вкладок в превью нет: её рисует каркас приложения.
+ */
+@Preview(name = "Планшет · светлая", locale = "ru", showBackground = true, widthDp = 1000, heightDp = 700)
+@Preview(
+    name = "Планшет · тёмная",
+    locale = "ru",
+    showBackground = true,
+    widthDp = 1000,
+    heightDp = 700,
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
+annotation class PlannerTabletPreviews
