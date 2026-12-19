@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -608,41 +609,24 @@ fun TaskEditorSheetBody(
         }
         // --- Пауза: только у уже сохранённого повторения (onPause передают, когда открыто правило) ---
         if (onPause != null) {
-            if (pause == null) {
-                EditorActionRow(
-                    icon = Icons.Outlined.PauseCircle,
-                    value = null,
-                    action = stringResource(R.string.pause_action),
-                    onClick = { showPause = true },
-                    onClear = null,
-                    clearDescription = "",
-                )
-            } else {
-                PausedRow(pause = pause, onResume = { onResume?.invoke() })
-            }
+            PauseRow(
+                pause = pause,
+                action = stringResource(R.string.pause_action),
+                onPause = { showPause = true },
+                onResume = { onResume?.invoke() },
+            )
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 20.dp),
-        ) {
-            if (!isNew && onDelete != null) {
-                // У дня повторения «удалить» неоднозначно — сначала спрашиваем (askDelete), у остального — сразу
-                TextButton(onClick = { if (onStopRepeat != null) askDelete = true else onDelete(initial) }) {
-                    Icon(Icons.Outlined.Delete, null)
-                    Text(
-                        stringResource(R.string.action_delete),
-                        modifier = Modifier.padding(start = 6.dp)
-                    )
-                }
-            }
-            Row(Modifier.weight(1f)) {}
-            Button(onClick = ::requestSave, enabled = canSave) {
-                Text(stringResource(if (isNew) R.string.action_add else R.string.action_save))
-            }
-        }
+        EditorButtons(
+            primary = stringResource(if (isNew) R.string.action_add else R.string.action_save),
+            onPrimary = ::requestSave,
+            enabled = canSave,
+            modifier = Modifier.padding(top = 20.dp),
+            // У дня повторения «удалить» неоднозначно — сначала спрашиваем (askDelete), у остального — сразу
+            onDelete = if (!isNew && onDelete != null) {
+                { if (onStopRepeat != null) askDelete = true else onDelete(initial) }
+            } else null,
+        )
     }
 
     if (isNew) LaunchedEffect(Unit) { focus.requestFocus() }
@@ -772,10 +756,10 @@ fun EditorActionRow(
 
 /** «⏸ На паузе до 20 октября   Продолжить» — повторение (или лекарство) сейчас на паузе. */
 @Composable
-fun PausedRow(pause: Pause, onResume: () -> Unit) {
+fun PausedRow(pause: Pause, onResume: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp),
     ) {
@@ -787,6 +771,67 @@ fun PausedRow(pause: Pause, onResume: () -> Unit) {
                 .weight(1f),
         )
         TextButton(onClick = onResume) { Text(stringResource(R.string.resume)) }
+    }
+}
+
+/**
+ * Строка паузы в редакторе: пока паузы нет — «⏸ Пауза…» ([action]), нажатие открывает выбор срока ([onPause]);
+ * пауза идёт — «⏸ На паузе до 20 октября · Продолжить» ([PausedRow]).
+ * Общая для редакторов повторения и лекарства.
+ */
+@Composable
+fun PauseRow(
+    pause: Pause?,
+    action: String,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (pause == null) {
+        EditorActionRow(
+            icon = Icons.Outlined.PauseCircle,
+            value = null,
+            action = action,
+            onClick = onPause,
+            onClear = null,
+            clearDescription = "",
+            modifier = modifier,
+        )
+    } else {
+        PausedRow(pause = pause, onResume = onResume, modifier = modifier)
+    }
+}
+
+/**
+ * Нижний ряд редактора: слева «Удалить» (если [onDelete] не null), справа главная кнопка [primary] —
+ * «Добавить», «Сохранить» или «Готово». Общий для редакторов задачи, лекарства, цели, повторения и цикла,
+ * чтобы кнопки везде стояли на одних местах.
+ *
+ * Spacer(weight(1f)) — «распорка»: занимает всё свободное место посередине и отодвигает главную кнопку вправо.
+ */
+@Composable
+fun EditorButtons(
+    primary: String,
+    onPrimary: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        if (onDelete != null) {
+            TextButton(onClick = onDelete) {
+                Icon(Icons.Outlined.Delete, null)
+                Text(
+                    stringResource(R.string.action_delete),
+                    modifier = Modifier.padding(start = 6.dp)
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Button(onClick = onPrimary, enabled = enabled) { Text(primary) }
     }
 }
 

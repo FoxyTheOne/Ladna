@@ -18,16 +18,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +44,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -450,42 +445,22 @@ fun MedicationEditorBody(
 
         // --- Перерыв: только у сохранённого лекарства ---
         if (onPause != null && initial != null) {
-            val pause = Medications.activePause(initial, today)
-            if (pause == null) {
-                EditorActionRow(
-                    icon = Icons.Outlined.PauseCircle,
-                    value = null,
-                    action = stringResource(R.string.medication_pause),
-                    onClick = { showPause = true },
-                    onClear = null,
-                    clearDescription = "",
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            } else {
-                PausedRow(pause = pause, onResume = { onResume?.invoke() })
-            }
+            PauseRow(
+                pause = Medications.activePause(initial, today),
+                action = stringResource(R.string.medication_pause),
+                onPause = { showPause = true },
+                onResume = { onResume?.invoke() },
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 20.dp),
-        ) {
-            if (onDelete != null) {
-                TextButton(onClick = onDelete) {
-                    Icon(Icons.Outlined.Delete, null)
-                    Text(
-                        stringResource(R.string.action_delete),
-                        modifier = Modifier.padding(start = 6.dp)
-                    )
-                }
-            }
-            Row(Modifier.weight(1f)) {}
-            Button(onClick = ::save, enabled = canSave) {
-                Text(stringResource(if (initial == null) R.string.action_add else R.string.action_save))
-            }
-        }
+        EditorButtons(
+            primary = stringResource(if (initial == null) R.string.action_add else R.string.action_save),
+            onPrimary = ::save,
+            enabled = canSave,
+            modifier = Modifier.padding(top = 20.dp),
+            onDelete = onDelete,
+        )
     }
 
     if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }

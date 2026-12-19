@@ -11,6 +11,7 @@ import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskListRepository
 import app.planner.core.domain.repository.ITaskRepository
 import app.planner.core.domain.usecase.CreateListUseCase
+import app.planner.core.domain.usecase.DeleteListUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +45,7 @@ class ListsOverviewViewModel @Inject constructor(
     private val inboxNames: IInboxNames,
     private val settingsRepository: ISettingsRepository,
     private val createList: CreateListUseCase,
+    private val deleteListUseCase: DeleteListUseCase,
     private val launchMemory: ListsLaunchMemory,
     todayClock: TodayClock,
 ) : ViewModel() {
@@ -116,5 +118,6 @@ class ListsOverviewViewModel @Inject constructor(
     fun checkListName(name: String, exceptId: Long): ListNameProblem? =
         state.value.allLists.nameProblem(name, inboxNames.all, exceptId)
 
-    fun deleteList(list: TaskList) = viewModelScope.launch { listRepository.delete(list) }
+    /** Удалить список. Задачи остаются «Без списка»; если он был последним открытым — забываем (см. DeleteListUseCase). */
+    fun deleteList(list: TaskList) = viewModelScope.launch { deleteListUseCase(list) }
 }

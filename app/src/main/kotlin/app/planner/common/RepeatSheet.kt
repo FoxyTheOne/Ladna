@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -280,16 +278,12 @@ fun RepeatSheetBody(
             }
         }
 
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp)
-        ) {
-            Spacer(Modifier.weight(1f))
-            Button(onClick = { onDone(result) }, enabled = canFinish) {
-                Text(stringResource(R.string.action_done))
-            }
-        }
+        EditorButtons(
+            primary = stringResource(R.string.action_done),
+            onPrimary = { onDone(result) },
+            enabled = canFinish,
+            modifier = Modifier.padding(top = 16.dp),
+        )
     }
 
     if (editingCycle) {

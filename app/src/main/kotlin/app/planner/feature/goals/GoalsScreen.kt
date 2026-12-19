@@ -193,21 +193,7 @@ private fun GoalCard(overview: GoalOverview, today: LocalDate, onClick: () -> Un
         Text(overview.goal.title, style = MaterialTheme.typography.titleMedium)
         DeadlineLine(overview.goal, overview.deadline, today)
 
-        val progress = overview.progress
-        if (progress.total > 0) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 12.dp)
-            ) {
-                ProgressBar(progress, Modifier.weight(1f))
-                Text(
-                    stringResource(R.string.goal_progress, progress.done, progress.total),
-                    color = paper.inkMuted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
-            }
-        }
+        GoalProgressRow(overview.progress, Modifier.padding(top = 12.dp))
 
         // Следующий шаг — главное на карточке: открыл «Цели» и сразу видно, что делать дальше
         val next = overview.nextStep
@@ -242,7 +228,7 @@ private fun GoalCard(overview: GoalOverview, today: LocalDate, onClick: () -> Un
                 }
             }
             // Шаги есть, но все сделаны — спокойная подсказка; «Достигнута» появится на экране цели
-            progress.total > 0 -> Hint(stringResource(R.string.goal_all_steps_done))
+            overview.progress.total > 0 -> Hint(stringResource(R.string.goal_all_steps_done))
             else -> Hint(stringResource(R.string.goal_no_steps))
         }
     }

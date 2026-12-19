@@ -2,6 +2,7 @@ package app.planner.feature.goals
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -9,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -73,7 +75,7 @@ private fun remainingText(daysLeft: Int): String = when {
  * fillMaxWidth(доля) — закрашенная часть занимает такую долю ширины полоски.
  */
 @Composable
-internal fun ProgressBar(progress: GoalProgress, modifier: Modifier = Modifier) {
+private fun ProgressBar(progress: GoalProgress, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(2.dp)
     Box(
         modifier
@@ -85,6 +87,24 @@ internal fun ProgressBar(progress: GoalProgress, modifier: Modifier = Modifier) 
                 .fillMaxWidth(progress.fraction)
                 .height(4.dp)
                 .background(MaterialTheme.colorScheme.primary, shape)
+        )
+    }
+}
+
+/**
+ * Прогресс цели: полоска и «2 из 5» справа от неё. Одна и та же на карточке цели (экран «Цели»)
+ * и на экране самой цели. Шагов ещё нет — ничего не рисуем: «0 из 0» ничего не говорит.
+ */
+@Composable
+internal fun GoalProgressRow(progress: GoalProgress, modifier: Modifier = Modifier) {
+    if (progress.total == 0) return
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        ProgressBar(progress, Modifier.weight(1f))
+        Text(
+            stringResource(R.string.goal_progress, progress.done, progress.total),
+            color = PlannerTheme.paper.inkMuted,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(start = 12.dp),
         )
     }
 }

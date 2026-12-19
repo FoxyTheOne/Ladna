@@ -18,6 +18,7 @@ import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskListRepository
 import app.planner.core.domain.order.TaskOrder
 import app.planner.core.domain.repository.ITaskRepository
+import app.planner.core.domain.usecase.DeleteListUseCase
 import app.planner.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,6 +47,7 @@ class ListDetailViewModel @Inject constructor(
     private val inboxNames: IInboxNames,
     private val settingsRepository: ISettingsRepository,
     private val commands: TaskCommands,
+    private val deleteListUseCase: DeleteListUseCase,
     todayClock: TodayClock,
 ) : ViewModel() {
 
@@ -116,10 +118,7 @@ class ListDetailViewModel @Inject constructor(
     fun checkListName(name: String, exceptId: Long): ListNameProblem? =
         state.value.allLists.nameProblem(name, inboxNames.all, exceptId)
 
-    /** Удалить этот список. Задачи остаются «Без списка»; последний открытый список забываем. */
-    fun deleteList(list: TaskList) = viewModelScope.launch {
-        listRepository.delete(list)
-        settingsRepository.update { if (it.lastListId == list.id) it.copy(lastListId = null) else it }
-    }
+    /** Удалить этот список. Задачи остаются «Без списка»; последний открытый список забываем (см. DeleteListUseCase). */
+    fun deleteList(list: TaskList) = viewModelScope.launch { deleteListUseCase(list) }
 
 }

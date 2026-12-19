@@ -513,21 +513,7 @@ private fun GoalHeader(state: GoalUiState, onGoalAction: (GoalAction) -> Unit) {
                     })
                 }
             }
-            val progress = overview.progress
-            if (progress.total > 0) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 12.dp)
-                ) {
-                    ProgressBar(progress, Modifier.weight(1f))
-                    Text(
-                        stringResource(R.string.goal_progress, progress.done, progress.total),
-                        color = PlannerTheme.paper.inkMuted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
-                }
-            }
+            GoalProgressRow(overview.progress, Modifier.padding(top = 12.dp))
         }
     }
 }

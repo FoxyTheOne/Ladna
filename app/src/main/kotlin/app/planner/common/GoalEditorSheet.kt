@@ -1,7 +1,6 @@
 package app.planner.common
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -11,7 +10,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -161,14 +159,12 @@ fun GoalEditorSheetBody(
                 .fillMaxWidth()
                 .padding(top = 8.dp),
         )
-        Row(Modifier
-            .fillMaxWidth()
-            .padding(top = 20.dp)) {
-            Row(Modifier.weight(1f)) {}
-            Button(onClick = ::save, enabled = title.isNotBlank()) {
-                Text(stringResource(if (isNew) R.string.action_add else R.string.action_save))
-            }
-        }
+        EditorButtons(
+            primary = stringResource(if (isNew) R.string.action_add else R.string.action_save),
+            onPrimary = ::save,
+            enabled = title.isNotBlank(),
+            modifier = Modifier.padding(top = 20.dp),
+        )
     }
 
     // Новая цель — сразу курсор в название, как в редакторе задачи

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.planner.core.designsystem.theme.PlannerTheme
@@ -54,8 +55,45 @@ fun RuleRow(
     faded: Boolean = false,
     extra: @Composable () -> Unit = {},
 ) {
-    val paper = PlannerTheme.paper
     val paused = Recurrence.activePause(rule, today) != null
+    ScheduleRow(
+        icon = when {
+            paused -> Icons.Outlined.PauseCircle
+            rule.isHabit -> Icons.Outlined.SelfImprovement
+            else -> Icons.Outlined.Repeat
+        },
+        title = rule.title,
+        subtitle = subtitle,
+        onClick = onClick,
+        modifier = modifier,
+        faded = faded,
+        // Колокольчик — как у задач: о днях этого повторения напомнят. На паузе — не напомнят
+        bell = !paused && Reminders.hasReminder(rule),
+        extra = extra,
+    )
+}
+
+/**
+ * Каркас строки «значок · название и подпись · колокольчик» — общий для повторений и привычек ([RuleRow])
+ * и лекарств (MedicationRow). Так значки, отступы и колокольчик у них стоят одинаково,
+ * а поправить их можно в одном месте.
+ *
+ * @param faded бледнее обычного: приостановленное повторение на «Сегодня», закончившийся курс лекарства.
+ * @param bell показать колокольчик справа — об этом напомнят.
+ * @param extra что ещё показать под подписью (статистика привычки, как идёт курс лекарства).
+ */
+@Composable
+fun ScheduleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    faded: Boolean = false,
+    bell: Boolean = false,
+    extra: @Composable () -> Unit = {},
+) {
+    val paper = PlannerTheme.paper
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -64,15 +102,7 @@ fun RuleRow(
     ) {
         // Та же ширина 40dp, что у чекбокса в строке задачи — названия стоят ровно
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Icon(
-                when {
-                    paused -> Icons.Outlined.PauseCircle
-                    rule.isHabit -> Icons.Outlined.SelfImprovement
-                    else -> Icons.Outlined.Repeat
-                },
-                null,
-                tint = if (faded) paper.inkFaint else paper.inkMuted,
-            )
+            Icon(icon, null, tint = if (faded) paper.inkFaint else paper.inkMuted)
         }
         Column(
             Modifier
@@ -80,7 +110,7 @@ fun RuleRow(
                 .weight(1f)
         ) {
             Text(
-                rule.title,
+                title,
                 color = if (faded) paper.inkMuted else paper.ink,
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -91,8 +121,7 @@ fun RuleRow(
             )
             extra()
         }
-        // Колокольчик — как у задач: о днях этого повторения напомнят. На паузе — не напомнят
-        if (!paused && Reminders.hasReminder(rule)) {
+        if (bell) {
             Icon(
                 Icons.Outlined.NotificationsNone,
                 null,

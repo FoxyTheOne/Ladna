@@ -1,22 +1,13 @@
 package app.planner.common
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Medication
-import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PauseCircle
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,71 +38,40 @@ fun MedicationRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val paper = PlannerTheme.paper
     val pause = Medications.activePause(medication, today)
     val finished = Medications.isFinished(medication, today)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-    ) {
-        // Та же ширина 40dp, что у чекбокса в строке задачи и у значка повторения — названия стоят ровно
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Icon(
-                if (pause != null) Icons.Outlined.PauseCircle else Icons.Outlined.Medication,
-                null,
-                tint = if (finished) paper.inkFaint else paper.inkMuted,
-            )
-        }
-        Column(
-            Modifier
-                .padding(start = 10.dp, end = 8.dp)
-                .weight(1f)
-        ) {
-            Text(
-                medication.name,
-                color = if (finished) paper.inkMuted else paper.ink,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                medicationScheduleText(medication),
-                color = paper.inkMuted,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            val status = when {
-                pause != null -> pausedText(pause)
-                Medications.isUpcoming(medication, today) ->
-                    stringResource(
-                        R.string.repeat_starting,
-                        DateTexts.dayMonth(medication.startDate)
-                    )
-
-                finished -> courseText(medication, today)
-                // Идёт: сколько осталось курса и как принимали — через точку
-                else -> listOfNotNull(
-                    courseText(medication, today),
-                    history?.let { medicationHistoryText(it) },
-                ).joinToString(" · ").ifEmpty { null }
-            }
-            status?.let {
-                Text(
-                    it,
-                    color = paper.inkMuted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
+    // Каркас — общий со строкой повторения (ScheduleRow); своё здесь — значок, подпись и «как идёт курс»
+    ScheduleRow(
+        icon = if (pause != null) Icons.Outlined.PauseCircle else Icons.Outlined.Medication,
+        title = medication.name,
+        subtitle = medicationScheduleText(medication),
+        onClick = onClick,
+        modifier = modifier,
+        faded = finished,
         // Колокольчик — как у задач и повторений: о приёмах напомнят. На паузе и после курса — нет
-        if (medication.remind && pause == null && !finished) {
-            Icon(
-                Icons.Outlined.NotificationsNone,
-                null,
-                tint = paper.inkMuted,
-                modifier = Modifier
-                    .padding(top = 12.dp)
-                    .size(16.dp),
+        bell = medication.remind && pause == null && !finished,
+    ) {
+        val status = when {
+            pause != null -> pausedText(pause)
+            Medications.isUpcoming(medication, today) ->
+                stringResource(
+                    R.string.repeat_starting,
+                    DateTexts.dayMonth(medication.startDate)
+                )
+
+            finished -> courseText(medication, today)
+            // Идёт: сколько осталось курса и как принимали — через точку
+            else -> listOfNotNull(
+                courseText(medication, today),
+                history?.let { medicationHistoryText(it) },
+            ).joinToString(" · ").ifEmpty { null }
+        }
+        status?.let {
+            Text(
+                it,
+                color = PlannerTheme.paper.inkMuted,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
     }
