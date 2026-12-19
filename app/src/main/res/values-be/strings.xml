@@ -601,13 +601,14 @@
 
     <!-- Дзённік: блакіроўка -->
     <string name="diary_lock_title">Закрываць дзённік</string>
-    <string name="diary_lock_hint">Адбіткам пальца або паролем тэлефона</string>
+    <string name="diary_lock_hint">Адбіткам пальца або паролем тэлефона. Закрываецца сам, калі гасне экран або вы выходзіце з праграмы больш чым на хвіліну. Закрыць адразу — замок у дзённіку</string>
     <string name="diary_lock_unavailable">Спачатку ўключыце блакіроўку экрана ў тэлефоне</string>
     <string name="diary_lock_confirm">Пацвердзіце, што гэта вы</string>
     <string name="diary_lock_backup">У копіі ёсць і дзённік. Пацвердзіце, што гэта вы</string>
     <string name="diary_locked">Дзённік закрыты</string>
     <string name="diary_unlock">Адкрыць</string>
     <string name="diary_unlock_prompt">Адкрыйце адбіткам пальца або паролем тэлефона</string>
+    <string name="cd_diary_lock_now">Закрыць дзённік зараз</string>
 
     <!-- Дзённік: зроблена за дзень -->
     <string name="diary_done_title">Зроблена</string>

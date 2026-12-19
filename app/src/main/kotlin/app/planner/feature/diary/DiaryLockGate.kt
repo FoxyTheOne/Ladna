@@ -38,15 +38,18 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 /**
- * ViewModel «замка» дневника: закрыт ли он сейчас.
+ * ViewModel «замка» дневника: включён ли замок и закрыт ли дневник сейчас.
  *
- * Закрыт — если блокировка включена в настройках, а отпечатком дневник ещё не открывали (или он
- * снова закрылся, см. DiaryLock). null — настройки ещё читаются: тогда не рисуем ничего, чтобы
- * на миг не мелькнула запись до того, как станет ясно, что она закрыта.
+ * [locked] — закрыт, если блокировка включена в настройках, а отпечатком дневник ещё не открывали
+ * (или он снова закрылся, см. DiaryLock). null — настройки ещё читаются: тогда не рисуем ничего,
+ * чтобы на миг не мелькнула запись до того, как станет ясно, что она закрыта.
+ *
+ * [lockOn] — включён ли замок в настройках: тогда на открытом дневнике есть значок «Закрыть сейчас».
  */
 @HiltViewModel
 class DiaryLockViewModel @Inject constructor(
@@ -59,7 +62,16 @@ class DiaryLockViewModel @Inject constructor(
         s.diaryLock && !unlocked
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val lockOn: StateFlow<Boolean> = settings.settings.map { it.diaryLock }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Закрыли значком замка — окно отпечатка само не всплывает (см. DiaryLock.lockedByHand). */
+    val lockedByHand: Boolean get() = lock.lockedByHand
+
     fun unlock() = lock.unlock()
+
+    /** Значок замка в дневнике: закрыть сразу, не дожидаясь, пока погаснет экран. */
+    fun lockNow() = lock.lockByHand()
 }
 
 /**
@@ -70,20 +82,25 @@ class DiaryLockViewModel @Inject constructor(
  * просят подтвердить, нажимать «Открыть» не нужно. Отменила — окно больше само не всплывает
  * (иначе из него не выйти), открыть можно кнопкой. Флаг «уже спрашивали» — в rememberSaveable:
  * при повороте экрана окно не появится второй раз. Открыли — флаг сбрасывается, и когда дневник
- * снова закроется, окно опять появится само.
+ * снова закроется сам (погас экран, долго не было в приложении), окно опять появится само.
+ * Закрыли значком замка — окно само не всплывает ни на одном экране дневника (DiaryLock.lockedByHand).
  *
  * Если на телефоне нет блокировки экрана (её сняли уже после того, как закрыли дневник), подтверждать
  * нечем — дневник показываем открытым, а не запираем навсегда. Включить блокировку снова подскажут настройки.
  *
  * Пока закрыт, [content] не рисуется вовсе — значит, и запись дня из базы не читается.
+ *
+ * @param content сам экран. Ему передаём onLockNow — «закрыть сейчас» для значка замка;
+ *   null — замок в настройках выключен (или закрывать нечем), значка нет.
  */
 @Composable
 fun DiaryLockGate(
     contentPadding: PaddingValues,
     viewModel: DiaryLockViewModel = hiltViewModel(),
-    content: @Composable () -> Unit,
+    content: @Composable (onLockNow: (() -> Unit)?) -> Unit,
 ) {
     val locked by viewModel.locked.collectAsStateWithLifecycle()
+    val lockOn by viewModel.lockOn.collectAsStateWithLifecycle()
     val available = DiaryLock.available(LocalContext.current)
     when {
         locked == null -> Unit
@@ -94,7 +111,7 @@ fun DiaryLockGate(
             val ask = {
                 activity?.let { DiaryLock.authenticate(it, title, subtitle, onSuccess = viewModel::unlock) }
             }
-            var asked by rememberSaveable { mutableStateOf(false) }
+            var asked by rememberSaveable { mutableStateOf(viewModel.lockedByHand) }
             LaunchedEffect(Unit) {
                 if (!asked) {
                     asked = true
@@ -104,7 +121,7 @@ fun DiaryLockGate(
             LockedDiary(contentPadding, onOpen = { ask() })
         }
 
-        else -> content()
+        else -> content(if (lockOn && available) viewModel::lockNow else null)
     }
 }
 

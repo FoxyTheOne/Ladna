@@ -600,13 +600,14 @@
 
     <!-- Дневник: блокировка -->
     <string name="diary_lock_title">Закрывать дневник</string>
-    <string name="diary_lock_hint">Отпечатком или паролем телефона</string>
+    <string name="diary_lock_hint">Отпечатком или паролем телефона. Закрывается сам, когда гаснет экран или вы выходите из приложения больше чем на минуту. Закрыть сразу — замок в дневнике</string>
     <string name="diary_lock_unavailable">Сначала включите блокировку экрана в телефоне</string>
     <string name="diary_lock_confirm">Подтвердите, что это вы</string>
     <string name="diary_lock_backup">В копии есть и дневник. Подтвердите, что это вы</string>
     <string name="diary_locked">Дневник закрыт</string>
     <string name="diary_unlock">Открыть</string>
     <string name="diary_unlock_prompt">Откройте отпечатком или паролем телефона</string>
+    <string name="cd_diary_lock_now">Закрыть дневник сейчас</string>
 
     <!-- Дневник: сделано за день -->
     <string name="diary_done_title">Сделано</string>

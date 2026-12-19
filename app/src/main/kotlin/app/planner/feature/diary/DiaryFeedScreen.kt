@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,16 +69,18 @@ import java.time.YearMonth
  * Дни без записей в ленте не показываем: лента не должна выглядеть «дырявой» и упрекать пропусками.
  *
  * @param onOpenDay открыть страницу дня (записанного или выбранного в календаре).
+ * @param onLockNow значок замка «Закрыть дневник сейчас» справа в заголовке; null — замок выключен, значка нет.
  */
 @Composable
 fun DiaryFeedScreen(
     onBack: () -> Unit,
+    onLockNow: (() -> Unit)?,
     onOpenDay: (LocalDate) -> Unit,
     contentPadding: PaddingValues,
     viewModel: DiaryFeedViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    DiaryFeedContent(state, contentPadding, onBack, onOpenDay)
+    DiaryFeedContent(state, contentPadding, onBack, onLockNow, onOpenDay)
 }
 
 /**
@@ -95,6 +98,7 @@ fun DiaryFeedContent(
     state: DiaryFeedUiState,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
+    onLockNow: (() -> Unit)?,
     onOpenDay: (LocalDate) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -127,7 +131,16 @@ fun DiaryFeedContent(
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.cd_back))
             }
-            Text(stringResource(R.string.diary_feed_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.diary_feed_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            if (onLockNow != null) {
+                IconButton(onClick = onLockNow, modifier = Modifier.padding(end = 8.dp)) {
+                    Icon(Icons.Outlined.Lock, stringResource(R.string.cd_diary_lock_now))
+                }
+            }
         }
         // Искать есть в чём — тогда и поле поиска
         if (state.entries.isNotEmpty()) {

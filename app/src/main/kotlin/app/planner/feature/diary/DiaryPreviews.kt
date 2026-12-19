@@ -43,6 +43,7 @@ private fun DiaryDayPreview() {
             contentPadding = PaddingValues(),
             onOpenFeed = {},
             onBack = null,
+            onLockNow = {},
             onShowDay = {},
             onMood = {},
             onEnergy = {},
@@ -75,6 +76,7 @@ private fun DiaryNightPreview() {
             contentPadding = PaddingValues(),
             onOpenFeed = {},
             onBack = null,
+            onLockNow = null,
             onShowDay = {},
             onMood = {},
             onEnergy = {},
@@ -110,6 +112,7 @@ private fun DiaryFeedPreview() {
             state = DiaryFeedUiState(entries = entries, today = today, yearAgo = yearAgo, loaded = true),
             contentPadding = PaddingValues(),
             onBack = {},
+            onLockNow = {},
             onOpenDay = {},
         )
     }

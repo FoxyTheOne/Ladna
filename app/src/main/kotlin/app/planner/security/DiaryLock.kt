@@ -25,7 +25,8 @@ import javax.inject.Singleton
  * Кто её меняет:
  * - окно отпечатка ([authenticate]) — удачно: [unlock];
  * - MainActivity — свернули приложение ([onLeave]), вернулись ([onReturn]: прошло больше минуты —
- *   закрыть, см. DiaryLockRules), погас экран ([lock]).
+ *   закрыть, см. DiaryLockRules), погас экран ([lock]);
+ * - значок замка «Закрыть сейчас» в дневнике ([lockByHand]).
  *
  * @Singleton — один объект на всё приложение: и экраны дневника, и настройки, и MainActivity
  * видят одно и то же «открыт / закрыт».
@@ -38,15 +39,32 @@ class DiaryLock @Inject constructor() {
     /** Дневник открыт отпечатком или паролем. Пока блокировка выключена, это ни на что не влияет. */
     val unlocked: StateFlow<Boolean> = _unlocked.asStateFlow()
 
+    /**
+     * Дневник закрыли значком замка, а не сам он закрылся. Тогда окно отпечатка не всплывает само
+     * ни на одном экране дневника (DiaryLockGate): человек только что сам закрыл дневник — окно сразу
+     * после этого выглядело бы так, будто замок не сработал. Открыть можно кнопкой «Открыть».
+     * Сбрасывается, когда дневник открыли или он закрылся сам (погас экран, долго не было в приложении).
+     */
+    var lockedByHand: Boolean = false
+        private set
+
     /** Когда свернули приложение (по SystemClock.elapsedRealtime); null — не сворачивали. */
     private var leftAt: Long? = null
 
     fun unlock() {
         _unlocked.value = true
+        lockedByHand = false
     }
 
     fun lock() {
         _unlocked.value = false
+        lockedByHand = false
+    }
+
+    /** Значок замка в дневнике: закрыть сразу, не дожидаясь, пока погаснет экран. */
+    fun lockByHand() {
+        lock()
+        lockedByHand = true
     }
 
     /** Приложение ушло с экрана в момент [now]. */

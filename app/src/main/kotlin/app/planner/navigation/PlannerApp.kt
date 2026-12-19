@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Icon
@@ -44,8 +43,8 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -55,8 +54,8 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.planner.R
-import app.planner.common.UiLink
 import app.planner.common.PageWidth
+import app.planner.common.UiLink
 import app.planner.common.UiMessage
 import app.planner.common.fittingStyle
 import app.planner.common.isWideWindow
@@ -191,7 +190,10 @@ fun PlannerApp(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (showBar && !sideTabs) BottomTabs(navController = navController, destination = destination)
+                if (showBar && !sideTabs) BottomTabs(
+                    navController = navController,
+                    destination = destination
+                )
             },
             contentWindowInsets = screenInsets(sideTabs),
         ) { padding ->
@@ -400,7 +402,8 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
     // Открыть цель: и с экрана «Цели», и из окна «Добавить» (новую цель открываем сразу) — с пяти экранов
     val openGoal: (Long) -> Unit = { id -> navController.navigate(Routes.goal(id)) }
     // Открыть обзор недели — с карточки на «Сегодня» и с кнопки «Подвести неделю ›» на «Неделе»
-    val openReview: (LocalDate) -> Unit = { weekStart -> navController.navigate(Routes.review(weekStart)) }
+    val openReview: (LocalDate) -> Unit =
+        { weekStart -> navController.navigate(Routes.review(weekStart)) }
     NavHost(navController, startDestination = Tab.TODAY.route, modifier = Modifier.fillMaxSize()) {
         page(Tab.TODAY.route) {
             TodayScreen(
@@ -491,21 +494,25 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
         }
         // Вкладка «Дневник» — тоже вложенный граф: сегодняшняя страница, лента и страница прошлого дня.
         // Из ленты открывается любой день — тем же экраном страницы, только с датой в адресе.
-        // Каждый экран — внутри DiaryLockGate: если дневник закрыт отпечатком, вместо экрана «Дневник закрыт»
+        // Каждый экран — внутри DiaryLockGate: если дневник закрыт отпечатком, вместо экрана «Дневник закрыт».
+        // Открытому экрану DiaryLockGate отдаёт onLockNow — для значка замка «Закрыть сейчас»
         navigation(route = Tab.DIARY.route, startDestination = Routes.DIARY_TODAY) {
-            val openDiaryDay: (LocalDate) -> Unit = { date -> navController.navigate(Routes.diaryDay(date)) }
+            val openDiaryDay: (LocalDate) -> Unit =
+                { date -> navController.navigate(Routes.diaryDay(date)) }
             page(Routes.DIARY_TODAY) {
-                DiaryLockGate(contentPadding = padding) {
+                DiaryLockGate(contentPadding = padding) { onLockNow ->
                     DiaryDayScreen(
                         contentPadding = padding,
                         onOpenFeed = { navController.navigate(Routes.DIARY_FEED) },
+                        onLockNow = onLockNow,
                     )
                 }
             }
             page(Routes.DIARY_FEED) {
-                DiaryLockGate(contentPadding = padding) {
+                DiaryLockGate(contentPadding = padding) { onLockNow ->
                     DiaryFeedScreen(
                         onBack = navController::popBackStack,
+                        onLockNow = onLockNow,
                         onOpenDay = openDiaryDay,
                         contentPadding = padding,
                     )
@@ -516,8 +523,12 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                 Routes.DIARY_DAY,
                 arguments = listOf(navArgument(Routes.ARG_EPOCH_DAY) { type = NavType.LongType }),
             ) {
-                DiaryLockGate(contentPadding = padding) {
-                    DiaryDayScreen(contentPadding = padding, onBack = navController::popBackStack)
+                DiaryLockGate(contentPadding = padding) { onLockNow ->
+                    DiaryDayScreen(
+                        contentPadding = padding,
+                        onBack = navController::popBackStack,
+                        onLockNow = onLockNow
+                    )
                 }
             }
         }
@@ -551,7 +562,8 @@ private fun PlannerNavHost(navController: NavHostController, padding: PaddingVal
                         navController.openTab(Tab.WEEK)
                         navController.popBackStack(Tab.WEEK.route, inclusive = false)
                     }
-                    navController.getBackStackEntry(Tab.WEEK.route).savedStateHandle[Routes.PLAN_WEEK] = week.toEpochDay()
+                    navController.getBackStackEntry(Tab.WEEK.route).savedStateHandle[Routes.PLAN_WEEK] =
+                        week.toEpochDay()
                 },
                 contentPadding = padding,
             )

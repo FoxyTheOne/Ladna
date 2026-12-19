@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,6 +57,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,12 +92,14 @@ import java.time.LocalTime
  *
  * @param onOpenFeed открыть ленту — значок в углу сегодняшней страницы; null — значка нет.
  * @param onBack стрелка «Назад» — у страницы прошлого дня; null — стрелки нет (это вкладка).
+ * @param onLockNow значок замка «Закрыть дневник сейчас»; null — замок в настройках выключен, значка нет.
  */
 @Composable
 fun DiaryDayScreen(
     contentPadding: PaddingValues,
     onOpenFeed: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
+    onLockNow: (() -> Unit)? = null,
     viewModel: DiaryDayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -109,6 +114,7 @@ fun DiaryDayScreen(
         contentPadding = contentPadding,
         onOpenFeed = onOpenFeed,
         onBack = onBack,
+        onLockNow = onLockNow,
         onShowDay = viewModel::showDay,
         onMood = viewModel::setMood,
         onEnergy = viewModel::setEnergy,
@@ -142,6 +148,7 @@ fun DiaryDayContent(
     contentPadding: PaddingValues,
     onOpenFeed: (() -> Unit)?,
     onBack: (() -> Unit)?,
+    onLockNow: (() -> Unit)?,
     onShowDay: (LocalDate) -> Unit,
     onMood: (Mood) -> Unit,
     onEnergy: (Energy) -> Unit,
@@ -164,7 +171,7 @@ fun DiaryDayContent(
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
     ) {
-        DiaryHeader(state, onOpenFeed, onBack, onShowDay)
+        DiaryHeader(state, onOpenFeed, onBack, onLockNow, onShowDay)
         // Пока запись не прочитана — только заголовок, без пустых полей (см. DiaryDayUiState.loaded)
         if (!state.loaded) return@Column
 
@@ -224,32 +231,70 @@ fun DiaryDayContent(
  * «Пятница», ниже «4 декабря» (запись прошлых лет — с годом). Ночью (до 5 утра) дневник открывает
  * вчерашний день — тогда у даты пометка «вчера» и кнопка перейти на сегодняшнюю запись (и обратно).
  *
- * Справа на сегодняшней странице — значок ленты «Все записи»; слева на странице прошлого дня — «Назад».
+ * Справа на сегодняшней странице — «Все записи» (значок книги с подписью); слева на странице прошлого
+ * дня — «Назад». Пока замок дневника включён в настройках, справа ещё и значок замка «Закрыть сейчас».
  * offset сдвигает кнопки к краям на поле вокруг значка: сам значок встаёт ровно по краю текста.
+ *
+ * Подпись «Все записи» — только если рядом со всеми кнопками день недели влезает целым словом.
+ * При очень крупном шрифте остаётся один значок: разорванное посередине «Воскре / сенье» хуже,
+ * чем значок без подписи (а его название TalkBack всё равно прочитает).
+ * BoxWithConstraints — чтобы знать ширину строки (maxWidth), rememberTextMeasurer — ширину подписи.
  */
 @Composable
 private fun DiaryHeader(
     state: DiaryDayUiState,
     onOpenFeed: (() -> Unit)?,
     onBack: (() -> Unit)?,
+    onLockNow: (() -> Unit)?,
     onShowDay: (LocalDate) -> Unit,
 ) {
     val date = state.draft.date
     val yesterday = state.today.minusDays(1)
-    Row(Modifier.padding(top = 8.dp)) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.cd_back))
+    val feedTitle = stringResource(R.string.diary_feed_title)
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val labelWidth = with(LocalDensity.current) {
+        remember(feedTitle, labelStyle) { measurer.measure(feedTitle, labelStyle).size.width }.toDp()
+    }
+    BoxWithConstraints(Modifier.padding(top = 8.dp)) {
+        // Сколько займут кнопки: значки — по 48dp; у кнопки с подписью ещё поля, значок и зазор
+        val iconButtons = 48.dp * listOfNotNull(onBack, onLockNow).size
+        val feedButton = labelWidth + FEED_BUTTON_EXTRA
+        val withLabel = fitsOnOneLine(
+            words = listOf(DateTexts.weekday(date)),
+            width = maxWidth - iconButtons - feedButton,
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        Row {
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.cd_back))
+                }
             }
-        }
-        DiaryDate(state, date, yesterday, onShowDay, Modifier.weight(1f))
-        if (onOpenFeed != null) {
-            IconButton(onClick = onOpenFeed, modifier = Modifier.offset(x = 12.dp)) {
-                Icon(Icons.Outlined.AutoStories, stringResource(R.string.diary_feed_title))
+            DiaryDate(state, date, yesterday, onShowDay, Modifier.weight(1f))
+            if (onLockNow != null) {
+                IconButton(onClick = onLockNow, modifier = Modifier.offset(x = 12.dp)) {
+                    Icon(Icons.Outlined.Lock, stringResource(R.string.cd_diary_lock_now))
+                }
+            }
+            if (onOpenFeed != null) {
+                if (withLabel) {
+                    TextButton(onClick = onOpenFeed, modifier = Modifier.offset(x = 12.dp)) {
+                        Icon(Icons.Outlined.AutoStories, null, Modifier.size(18.dp))
+                        Text(feedTitle, Modifier.padding(start = 8.dp), maxLines = 1)
+                    }
+                } else {
+                    IconButton(onClick = onOpenFeed, modifier = Modifier.offset(x = 12.dp)) {
+                        Icon(Icons.Outlined.AutoStories, feedTitle)
+                    }
+                }
             }
         }
     }
 }
+
+/** Кнопка «Все записи» шире своей подписи: поля по 12dp, значок 18dp и зазор 8dp до текста. */
+private val FEED_BUTTON_EXTRA = 50.dp
 
 /** Дата страницы и ночные кнопки «Перейти на сегодня» / «Вернуться ко вчера» (см. [DiaryHeader]). */
 @Composable
