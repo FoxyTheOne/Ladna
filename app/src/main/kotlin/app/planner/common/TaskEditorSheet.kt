@@ -97,8 +97,8 @@ import java.time.MonthDay
  * а под переключателем — её мягкая статистика за 30 дней ([habitHistory], если её передали).
  *
  * @param onSave получает всё, что ввели, одним объектом [EditorResult].
- * @param goals все цели — для строки «Помогает цели» у привычки; [initialHabitGoalId] — с какой целью
- *   привычка уже связана (null — ни с какой).
+ * @param goals все цели — для строки «Помогает цели» у повторения (привычки или дела);
+ *   [initialRuleGoalId] — с какой целью повторение уже связано (null — ни с какой).
  * @param onEditAllDays, [onStopRepeat], [onPauseRepeat] — только у одного дня повторения (и у «следующего
  *   раза» повторения «после выполнения»): открыть всё повторение, закончить его, поставить на паузу.
  *   Если они есть, «Удалить» сначала спрашивает: только этот раз, больше не повторять или пауза.
@@ -120,7 +120,7 @@ fun TaskEditorSheet(
     initialHabit: Boolean = false,
     habitHistory: HabitHistory? = null,
     goals: List<Goal> = emptyList(),
-    initialHabitGoalId: Long? = null,
+    initialRuleGoalId: Long? = null,
     initialPrepDays: Int? = null,
     onEditAllDays: (() -> Unit)? = null,
     onStopRepeat: (() -> Unit)? = null,
@@ -144,7 +144,7 @@ fun TaskEditorSheet(
             initialHabit = initialHabit,
             habitHistory = habitHistory,
             goals = goals,
-            initialHabitGoalId = initialHabitGoalId,
+            initialRuleGoalId = initialRuleGoalId,
             initialPrepDays = initialPrepDays,
             onEditAllDays = onEditAllDays,
             onStopRepeat = onStopRepeat,
@@ -212,7 +212,7 @@ fun TaskEditorSheet(
             initialHabit = target.isHabit,
             habitHistory = habitHistory,
             goals = goals,
-            initialHabitGoalId = target.habitGoalId,
+            initialRuleGoalId = target.ruleGoalId,
             initialPrepDays = target.prepDays,
             onEditAllDays = ruleOfDay?.let { rule -> { onOpenRule(rule) } },
             // «Больше не повторять» — то же, что «Удалить» в редакторе всего повторения: туда приходит
@@ -253,7 +253,7 @@ fun TaskEditorSheetBody(
     initialHabit: Boolean = false,
     habitHistory: HabitHistory? = null,
     goals: List<Goal> = emptyList(),
-    initialHabitGoalId: Long? = null,
+    initialRuleGoalId: Long? = null,
     initialPrepDays: Int? = null,
     onEditAllDays: (() -> Unit)? = null,
     onStopRepeat: (() -> Unit)? = null,
@@ -295,7 +295,7 @@ fun TaskEditorSheetBody(
     var repeat by rememberSaveable(stateSaver = RepeatSaver) { mutableStateOf(initialRepeat) }
     var showRepeat by rememberSaveable { mutableStateOf(false) }
     var isHabit by rememberSaveable { mutableStateOf(initialHabit) }
-    var habitGoalId by rememberSaveable { mutableStateOf(initialHabitGoalId) }
+    var ruleGoalId by rememberSaveable { mutableStateOf(initialRuleGoalId) }
     // За сколько дней готовиться к дню «раз в год»; null — без подготовки
     var prepDays by rememberSaveable { mutableStateOf(initialPrepDays) }
     // Напоминание, как его выбрали. Если потом поменяли дату или время, «подходящее» считает
@@ -351,8 +351,9 @@ fun TaskEditorSheetBody(
                 repeat = repeat,
                 // Переключатель мог остаться включённым, а повторение потом убрали ✕ — тогда это просто задача
                 isHabit = isHabit && repeat != null,
-                // Цель — только у привычки: выключили «Привычка» или убрали повторение — связь не сохраняем
-                habitGoalId = habitGoalId.takeIf { isHabit && repeat != null },
+                // Цель — у любого повторения (привычки или дела); убрали повторение ✕ — связь не сохраняем:
+                // разовая задача помогает цели иначе — шагом
+                ruleGoalId = ruleGoalId.takeIf { repeat != null },
                 applyToAllDays = allDays,
                 // Подготовка — только у «раз в год»: сменили повторение на другое — её нет
                 prepDays = prepDays.takeIf { repeat is Repeat.Yearly },
@@ -579,13 +580,6 @@ fun TaskEditorSheetBody(
             if (repeat != null && repeat !is Repeat.AfterDone) {
                 // В окне «Добавить» привычка это или нет, решает вкладка — переключатель не нужен
                 if (addKind == null) HabitSwitchRow(checked = isHabit, onCheckedChange = { isHabit = it })
-                // «Помогает цели» — только у привычки, и только если есть цели (или связь уже есть)
-                if (isHabit && (goals.any { !it.isAchieved } || habitGoalId != null)) {
-                    HabitGoalRow(
-                        goals = goals,
-                        goalId = habitGoalId,
-                        onChange = { habitGoalId = it })
-                }
                 // Статистика есть только у уже сохранённой привычки; выключили переключатель — прячем
                 if (isHabit && habitHistory != null) {
                     HabitHistoryView(
@@ -596,6 +590,14 @@ fun TaskEditorSheetBody(
                         ), // под текстом, а не под значком
                     )
                 }
+            }
+            // «Помогает цели» — у любого повторения: и у привычки («10 минут Duolingo»), и у дела
+            // («по воскресеньям пересмотреть слова недели»). Только если есть цели в работе (или связь уже есть)
+            if (repeat != null && (goals.any { !it.isAchieved } || ruleGoalId != null)) {
+                RuleGoalRow(
+                    goals = goals,
+                    goalId = ruleGoalId,
+                    onChange = { ruleGoalId = it })
             }
         }
         // --- «Подробнее»: в окне «Добавить» заметка и напоминание спрятаны, чтобы главное было видно сразу.
@@ -884,27 +886,27 @@ fun SwitchRow(
 }
 
 /**
- * «⚑ Помогает цели: Испанский» — с какой целью связана привычка. Нажатие открывает меню
+ * «⚑ Помогает цели: Испанский» — с какой целью связано повторение (привычка или дело). Нажатие открывает меню
  * целей, которые сейчас в работе; ✕ — убрать связь.
  *
  * Та же [EditorActionRow], что у даты и повторения: пока цели нет — действие «Связать с целью»
  * цветом кнопок, выбрали — название цели и ✕. Меню (DropdownMenu) появляется под строкой.
  *
- * @param goals все цели: название ищем среди всех (вдруг привычка связана с уже достигнутой),
+ * @param goals все цели: название ищем среди всех (вдруг повторение связано с уже достигнутой),
  *   а выбрать можно только те, что в работе.
  */
 @Composable
-private fun HabitGoalRow(goals: List<Goal>, goalId: Long?, onChange: (Long?) -> Unit) {
+private fun RuleGoalRow(goals: List<Goal>, goalId: Long?, onChange: (Long?) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     val title = goals.firstOrNull { it.id == goalId }?.title
     Box {
         EditorActionRow(
             icon = Icons.Outlined.Flag,
-            value = title?.let { stringResource(R.string.habit_goal, it) },
-            action = stringResource(R.string.habit_goal_add),
+            value = title?.let { stringResource(R.string.rule_goal, it) },
+            action = stringResource(R.string.rule_goal_add),
             onClick = { menuOpen = true },
             onClear = { onChange(null) },
-            clearDescription = stringResource(R.string.cd_clear_habit_goal),
+            clearDescription = stringResource(R.string.cd_clear_rule_goal),
         )
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             goals.filter { !it.isAchieved }.forEach { goal ->

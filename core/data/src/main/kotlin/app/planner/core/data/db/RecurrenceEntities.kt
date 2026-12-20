@@ -44,7 +44,7 @@ import java.time.MonthDay
             // Удалили список — правило не пропадает, а остаётся без списка (как задачи)
             onDelete = ForeignKey.SET_NULL, // что делать с ребёнком, если родителя удалили: NO_ACTION / RESTRICT -	список удалить не дадут, пока на него кто-то ссылается, CASCADE - правило удалится вместе со списком, SET_NULL - правило останется, а listId станет null («без списка»), SET_DEFAULT - listId станет значением по умолчанию
         ),
-        // Удалили цель — привязанная к ней привычка остаётся, просто ни к чему не привязана
+        // Удалили цель — привязанное к ней повторение (привычка или дело) остаётся, просто ни к чему не привязано
         ForeignKey(
             entity = GoalEntity::class,
             parentColumns = ["id"],
@@ -88,7 +88,7 @@ data class RecurrenceRuleEntity(
      */
     @ColumnInfo(defaultValue = "0")
     val isHabit: Boolean = false,
-    /** Цель, которой помогает привычка (см. RecurrenceRule.goalId). Колонка появилась в версии базы 6. */
+    /** Цель, которой помогает повторение — привычка или дело (см. RecurrenceRule.goalId). Колонка появилась в версии базы 6. */
     val goalId: Long? = null,
     /** Место в ряду привычек (см. RecurrenceRule.position). Колонка появилась в версии базы 9. */
     @ColumnInfo(defaultValue = "0")

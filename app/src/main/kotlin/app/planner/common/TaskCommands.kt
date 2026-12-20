@@ -123,7 +123,7 @@ class TaskCommands @Inject constructor(
      *
      * Редактор один для задач и повторений, поэтому вариантов три:
      * - выбрано повторение (repeat) — сохраняем ПРАВИЛО (новое или правку старого), а не задачу.
-     *   Привычка это или дело и какой цели она помогает — тоже из редактора (isHabit, habitGoalId);
+     *   Привычка это или дело и какой цели оно помогает — тоже из редактора (isHabit, ruleGoalId);
      * - открыли повторение, а выбрали «Не повторять» — правило удаляем, остаётся одна обычная задача;
      * - обычная задача — как раньше.
      *
@@ -138,7 +138,7 @@ class TaskCommands @Inject constructor(
      */
     suspend fun save(result: EditorResult, isShown: (Task) -> Boolean = { true }): Long? {
         // Разложить объект на переменные: дальше код читается так же, как с отдельными параметрами
-        val (task, newListName, repeat, isHabit, habitGoalId) = result
+        val (task, newListName, repeat, isHabit, ruleGoalId) = result
         // Правило «какой цвет и где встаёт новый список» — в CreateListUseCase (domain)
         val listId = if (newListName.isNullOrBlank()) task.listId else createList(newListName)
         // Поправили пример из знакомства — он уже свой: пометка снимается, и «Удалить все примеры» его
@@ -155,7 +155,7 @@ class TaskCommands @Inject constructor(
                         todayClock.today(),
                         existing,
                         isHabit,
-                        habitGoalId,
+                        ruleGoalId,
                         result.prepDays,
                     )
                 // Новое правило встаёт в конец ряда: новая привычка — последней «таблеткой»,

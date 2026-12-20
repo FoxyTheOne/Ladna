@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek.FRIDAY
 import java.time.DayOfWeek.MONDAY
+import java.time.DayOfWeek.SUNDAY
 import java.time.DayOfWeek.WEDNESDAY
 import java.time.LocalDate
 import java.time.LocalTime
@@ -147,15 +148,24 @@ class RecurrenceTest {
     }
 
     @Test
-    fun `editing a habit keeps its goal, turning habit off drops it`() {
+    fun `editing a habit keeps its goal, turning habit off keeps it too`() {
         val duolingo = rule(Repeat.Daily).copy(id = 6, isHabit = true, goalId = 2)
         val draft = Recurrence.draftFromRule(duolingo).copy(title = "Duolingo, 15 минут")
 
         // Правка без смены «привычка / цель» — связь с целью на месте
         assertEquals(2L, Recurrence.ruleFromDraft(draft, Repeat.Daily, today = monday, existing = duolingo).goalId)
-        // Выключили «Привычка» — это дело, а у дела связи с целью нет
+        // Выключили «Привычка» — это дело, но цели оно помогает по-прежнему
         val plain = Recurrence.ruleFromDraft(draft, Repeat.Daily, today = monday, existing = duolingo, isHabit = false)
-        assertEquals(null, plain.goalId)
+        assertEquals(false, plain.isHabit)
+        assertEquals(2L, plain.goalId)
+    }
+
+    @Test
+    fun `a plain repeat can help a goal`() {
+        val draft = Task(title = "Пересмотреть слова недели и написать короткий рассказ")
+        val rule = Recurrence.ruleFromDraft(draft, Repeat.OnWeekdays(setOf(SUNDAY)), today = monday, goalId = 2)
+        assertEquals(false, rule.isHabit)
+        assertEquals(2L, rule.goalId)
     }
 
     @Test

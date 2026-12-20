@@ -25,18 +25,19 @@ data class GoalUiState(
     val groups: List<StepGroup> = emptyList(),
     val stages: List<GoalStage> = emptyList(),
     val steps: List<Task> = emptyList(),
-    /** Привычки, которые помогают цели: видны на экране цели, но в процент не входят. */
-    val habits: List<LinkedHabit> = emptyList(),
-    /** Списки — редактору привычки (у привычки, как у любого повторения, может быть список). */
+    /** Что помогает цели: привычки и повторяющиеся дела. Видны на экране цели, но в процент не входят. */
+    val helpers: List<LinkedRule> = emptyList(),
+    /** Списки — редактору повторения (у повторения может быть список). */
     val lists: List<TaskList> = emptyList(),
     val loaded: Boolean = false,
 )
 
 /**
- * Привычка, привязанная к цели, и её мягкая статистика за 30 дней («за 30 дней — 18 раз»).
- * В процент цели не входит: процент — это шаги, а привычка не «закрывается» — её просто делают.
+ * Повторение (привычка или дело), привязанное к цели, и его мягкая статистика за 30 дней
+ * («за 30 дней — 18 раз»). В процент цели не входит: процент — это шаги, а повторение не «закрывается» —
+ * его просто делают.
  */
-data class LinkedHabit(val rule: RecurrenceRule, val history: HabitHistory)
+data class LinkedRule(val rule: RecurrenceRule, val history: HabitHistory)
 
 /**
  * Что можно сделать с целью целиком (а не с её шагами).

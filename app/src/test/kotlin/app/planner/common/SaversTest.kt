@@ -75,7 +75,7 @@ class SaversTest {
             pause = Pause(day, day.plusDays(7)),
             pauses = listOf(Pause(day.minusDays(30), day.minusDays(20)), Pause(day, day.plusDays(7))),
             isHabit = true,
-            habitGoalId = 2,
+            ruleGoalId = 2,
         )
         assertEquals(target, roundTrip(EditorTargetSaver, target))
     }

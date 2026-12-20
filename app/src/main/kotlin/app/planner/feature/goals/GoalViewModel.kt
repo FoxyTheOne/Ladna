@@ -76,9 +76,9 @@ class GoalViewModel @Inject constructor(
             goals.observeGoal(goalId),
             goals.observeStages(goalId),
             tasks.observeGoalSteps(goalId),
-            linkedHabits(today),
+            linkedRules(today),
             listRepository.observeLists(),
-        ) { goal, stages, steps, habits, lists ->
+        ) { goal, stages, steps, helpers, lists ->
             GoalUiState(
                 today = today,
                 goal = goal,
@@ -86,7 +86,7 @@ class GoalViewModel @Inject constructor(
                 groups = stepGroups(stages, steps),
                 stages = stages,
                 steps = steps,
-                habits = habits,
+                helpers = helpers,
                 lists = lists,
                 loaded = true,
             )
@@ -167,7 +167,9 @@ class GoalViewModel @Inject constructor(
         val stages = state.value.stages
         val steps = state.value.steps
         withContext(NonCancellable) {
-            val habits = rules.observeRules().first().filter { it.goalId == goal.id }
+            // Привычки и дела, которые помогали цели: при удалении цели связь у них пропадает (в базе — SET NULL),
+            // а «Отменить» возвращает её
+            val helpers = rules.observeRules().first().filter { it.goalId == goal.id }
             tasks.deleteGoalSteps(goal.id)
             goals.delete(goal)
             messages.post(
@@ -178,7 +180,7 @@ class GoalViewModel @Inject constructor(
                         goals.save(goal)
                         stages.forEach { goals.saveStage(it) }
                         tasks.saveAll(steps)
-                        habits.forEach { rules.save(it) }
+                        helpers.forEach { rules.save(it) }
                     },
                 ),
             )
@@ -195,14 +197,14 @@ class GoalViewModel @Inject constructor(
     fun saveStep(result: EditorResult) = viewModelScope.launch { commands.save(result) }
     fun deleteStep(step: Task) = viewModelScope.launch { commands.delete(step) }
 
-    // Привычки цели правятся тем же редактором и теми же командами, что в «Сегодня»:
-    // сохранить правило, удалить его (с «Отменить»), поставить на паузу и продолжить
-    fun saveHabit(result: EditorResult) = viewModelScope.launch { commands.save(result) }
-    fun deleteHabit(draft: Task) = viewModelScope.launch { commands.delete(draft) }
-    fun pauseHabit(ruleId: Long, until: LocalDate?) =
+    // Что помогает цели (привычки и повторяющиеся дела) правится тем же редактором и теми же командами,
+    // что в «Сегодня»: сохранить правило, удалить его (с «Отменить»), поставить на паузу и продолжить
+    fun saveRule(result: EditorResult) = viewModelScope.launch { commands.save(result) }
+    fun deleteRule(draft: Task) = viewModelScope.launch { commands.delete(draft) }
+    fun pauseRule(ruleId: Long, until: LocalDate?) =
         viewModelScope.launch { commands.pauseRule(ruleId, until) }
 
-    fun resumeHabit(ruleId: Long) = viewModelScope.launch { commands.resumeRule(ruleId) }
+    fun resumeRule(ruleId: Long) = viewModelScope.launch { commands.resumeRule(ruleId) }
 
     /**
      * Сохранить порядок после перетаскивания (или «Выше» / «Ниже» в TalkBack).
@@ -245,15 +247,17 @@ class GoalViewModel @Inject constructor(
     }
 
     /**
-     * Привычки, которые помогают этой цели, и мягкая статистика каждой за 30 дней — та же,
-     * что в редакторе привычки (HabitHistory). Отметки берём «с запасом» на весь период.
+     * Что помогает этой цели — привычки и повторяющиеся дела, — и мягкая статистика каждого за 30 дней,
+     * та же, что в редакторе привычки (HabitHistory). Отметки берём «с запасом» на весь период.
+     * Сначала привычки, потом дела; внутри — как расставлены (sortedBy устойчивая: равные не меняет местами).
      */
-    private fun linkedHabits(today: LocalDate) = combine(
+    private fun linkedRules(today: LocalDate) = combine(
         rules.observeRules(),
         tasks.observeOccurrenceTasks(today.minusDays(HabitHistory.DAYS - 1L), today),
     ) { allRules, done ->
         allRules
-            .filter { it.isHabit && it.goalId == goalId }
-            .map { LinkedHabit(it, HabitHistory.of(it, done, today)) }
+            .filter { it.goalId == goalId }
+            .sortedBy { !it.isHabit }
+            .map { LinkedRule(it, HabitHistory.of(it, done, today)) }
     }
 }

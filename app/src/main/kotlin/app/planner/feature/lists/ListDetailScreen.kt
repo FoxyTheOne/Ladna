@@ -128,6 +128,7 @@ fun ListDetailScreen(
             lists = state.allLists,
             today = state.today,
             onDismiss = { editing = null },
+            goals = state.goals,
             onSave = viewModel::saveTask,
             onDelete = viewModel::delete,
             onPause = viewModel::pauseRule,

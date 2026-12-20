@@ -20,7 +20,7 @@ import java.time.LocalDate
  * @param pause пауза, которая идёт сейчас; null — не на паузе (или это не повторение).
  * @param pauses все паузы правила — редактору цикла, чтобы правильно показать, какая неделя идёт сейчас.
  * @param isHabit повторение показывается привычкой («таблеткой»), а не строкой плана.
- * @param habitGoalId какой цели помогает привычка; null — ни к какой не привязана.
+ * @param ruleGoalId какой цели помогает повторение (привычка или дело); null — ни к какой не привязано.
  * @param prepDays у «раз в год»: за сколько дней готовиться; null — без подготовки.
  */
 data class EditorTarget(
@@ -29,7 +29,7 @@ data class EditorTarget(
     val pause: Pause? = null,
     val pauses: List<Pause> = emptyList(),
     val isHabit: Boolean = false,
-    val habitGoalId: Long? = null,
+    val ruleGoalId: Long? = null,
     val prepDays: Int? = null,
 ) {
     companion object {
@@ -40,7 +40,7 @@ data class EditorTarget(
             pause = Recurrence.activePause(rule, today),
             pauses = rule.pauses,
             isHabit = rule.isHabit,
-            habitGoalId = rule.goalId,
+            ruleGoalId = rule.goalId,
             prepDays = rule.prepDays,
         )
     }
@@ -60,8 +60,8 @@ data class EditorTarget(
  * @param newListName название нового списка, если его решили создать прямо в редакторе; иначе null.
  * @param repeat повторение; null — «не повторять».
  * @param isHabit показывать повторение привычкой. Без повторения не имеет смысла и всегда false.
- * @param habitGoalId цель, которой помогает привычка. Только у привычки, иначе null.
- * (Не путать с task.goalId: тот — у шага цели, а это — у правила-привычки.)
+ * @param ruleGoalId цель, которой помогает повторение (привычка или дело). Без повторения — всегда null.
+ * (Не путать с task.goalId: тот — у шага цели, а это — у правила повторения.)
  * @param prepDays у «раз в год»: за сколько дней готовиться (RecurrenceRule.prepDays); null — без подготовки.
  * @param applyToAllDays правили один день повторения и на вопрос «Только этот раз или все дни?»
  *   ответили «Все дни»: название и время этого дня переносятся и в само правило.
@@ -71,7 +71,7 @@ data class EditorResult(
     val newListName: String? = null,
     val repeat: Repeat? = null,
     val isHabit: Boolean = false,
-    val habitGoalId: Long? = null,
+    val ruleGoalId: Long? = null,
     val applyToAllDays: Boolean = false,
     val prepDays: Int? = null,
 )
@@ -91,7 +91,7 @@ val EditorTargetSaver: Saver<EditorTarget?, Any> = Saver(
                 // Паузы — парами дат «с, по» (обе — LocalDate, Bundle их хранить умеет)
                 ArrayList(it.pauses.flatMap { p -> listOf(p.from, p.until) }),
                 it.isHabit,
-                it.habitGoalId,
+                it.ruleGoalId,
                 it.prepDays,
             )
         }
@@ -109,7 +109,7 @@ val EditorTargetSaver: Saver<EditorTarget?, Any> = Saver(
                 )
             },
             isHabit = v[5] as Boolean,
-            habitGoalId = v[6] as Long?,
+            ruleGoalId = v[6] as Long?,
             // getOrNull: состояние, сохранённое до появления подготовки, короче — тогда её нет
             prepDays = v.getOrNull(7) as Int?,
         )

@@ -76,6 +76,7 @@ import app.planner.common.TaskSaver
 import app.planner.common.habitHistoryText
 import app.planner.common.notePreview
 import app.planner.common.pausedText
+import app.planner.common.ruleScheduleText
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.component.PaperChip
 import app.planner.core.designsystem.component.SectionLabel
@@ -120,8 +121,8 @@ fun GoalScreen(
     // Какой этап открыт в окне — по id: число rememberSaveable хранит сам, без отдельного Saver
     var editingStageId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pickingDeadline by rememberSaveable { mutableStateOf(false) }
-    // Привычка цели в редакторе — тот же EditorTarget, что в «Сегодня»; null — редактор закрыт
-    var editingHabit by rememberSaveable(stateSaver = EditorTargetSaver) {
+    // Привычка или дело цели в редакторе — тот же EditorTarget, что в «Сегодня»; null — редактор закрыт
+    var editingRule by rememberSaveable(stateSaver = EditorTargetSaver) {
         mutableStateOf<EditorTarget?>(
             null
         )
@@ -146,15 +147,24 @@ fun GoalScreen(
         onAddStage = { addingStage = true },
         onEditStage = { editingStageId = it.id },
         onReorder = viewModel::reorder,
-        onOpenHabit = { editingHabit = EditorTarget.forRule(it, state.today) },
+        onOpenRule = { editingRule = EditorTarget.forRule(it, state.today) },
         // Новая привычка этой цели: «каждый день», переключатель «Привычка» включён, цель выбрана —
         // остаётся написать название
         onNewHabit = {
-            editingHabit = EditorTarget(
+            editingRule = EditorTarget(
                 task = Task(title = ""),
                 repeat = Repeat.Daily,
                 isHabit = true,
-                habitGoalId = state.goal?.id,
+                ruleGoalId = state.goal?.id,
+            )
+        },
+        // Новое повторяющееся дело этой цели: «раз в неделю, в этот день недели» (сегодняшний), без переключателя
+        // «Привычка», цель выбрана — остаётся написать название и, если надо, поменять день
+        onNewRepeat = {
+            editingRule = EditorTarget(
+                task = Task(title = ""),
+                repeat = Repeat.OnWeekdays(setOf(state.today.dayOfWeek)),
+                ruleGoalId = state.goal?.id,
             )
         },
         // when по sealed interface: компилятор проверит, что разобраны все действия с целью
@@ -169,17 +179,17 @@ fun GoalScreen(
         },
     )
 
-    editingHabit?.let { target ->
+    editingRule?.let { target ->
         TaskEditorSheet(
             target = target,
             lists = state.lists,
             today = state.today,
-            onDismiss = { editingHabit = null },
-            onSave = viewModel::saveHabit,
-            onDelete = viewModel::deleteHabit,
-            onPause = viewModel::pauseHabit,
-            onResume = viewModel::resumeHabit,
-            habitHistory = state.habits.firstOrNull { it.rule.id == target.task.ruleId }?.history,
+            onDismiss = { editingRule = null },
+            onSave = viewModel::saveRule,
+            onDelete = viewModel::deleteRule,
+            onPause = viewModel::pauseRule,
+            onResume = viewModel::resumeRule,
+            habitHistory = state.helpers.firstOrNull { it.rule.id == target.task.ruleId }?.history,
             // Здесь можно связать только с этой целью (или отвязать); перевязать к другой — из «Сегодня»
             goals = listOfNotNull(state.goal),
         )
@@ -267,8 +277,9 @@ fun GoalContent(
     onAddStage: () -> Unit,
     onEditStage: (GoalStage) -> Unit,
     onReorder: (List<StepGroup>) -> Unit,
-    onOpenHabit: (RecurrenceRule) -> Unit,
+    onOpenRule: (RecurrenceRule) -> Unit,
     onNewHabit: () -> Unit,
+    onNewRepeat: () -> Unit,
     onGoalAction: (GoalAction) -> Unit,
 ) {
     val paper = PlannerTheme.paper
@@ -401,29 +412,35 @@ fun GoalContent(
                 )
             }
 
-            // --- Привычки, которые помогают цели. Ниже шагов и отдельно от них: в процент не входят ---
-            item(key = "habits_label") {
+            // --- Что помогает цели: привычки и повторяющиеся дела. Ниже шагов и отдельно от них: в процент не входят ---
+            item(key = "helpers_label") {
                 SectionLabel(
-                    stringResource(R.string.section_goal_habits),
+                    stringResource(R.string.section_goal_helpers),
                     Modifier.padding(top = 16.dp)
                 )
             }
-            items(state.habits, key = { "habit_${it.rule.id}" }) { habit ->
-                // Привычка цели: под названием — мягкая статистика «за 30 дней — 18 раз» (или пауза).
-                // Отмечают её по-прежнему «таблеткой» на «Сегодня» — здесь только посмотреть, как она идёт
+            items(state.helpers, key = { "rule_${it.rule.id}" }) { helper ->
+                // Под названием — мягкая статистика «за 30 дней — 18 раз» (или пауза). Отмечают их по-прежнему
+                // на «Сегодня» (привычку — «таблеткой», дело — строкой) — здесь только посмотреть, как идёт
                 RuleRow(
-                    rule = habit.rule,
+                    rule = helper.rule,
                     today = state.today,
-                    subtitle = Recurrence.activePause(habit.rule, state.today)
+                    subtitle = Recurrence.activePause(helper.rule, state.today)
                         ?.let { pausedText(it) }
-                        ?: habitHistoryText(habit.history),
-                    onClick = { onOpenHabit(habit.rule) },
+                        ?: helperText(helper),
+                    onClick = { onOpenRule(helper.rule) },
                 )
             }
             item(key = "add_habit") {
                 AddRow(
                     stringResource(R.string.habit_new),
                     onClick = onNewHabit
+                )
+            }
+            item(key = "add_repeat") {
+                AddRow(
+                    stringResource(R.string.repeat_new),
+                    onClick = onNewRepeat
                 )
             }
 
@@ -766,4 +783,23 @@ private fun StageDialog(
     )
     // Новый этап — сразу курсор в поле; у существующего не открываем клавиатуру зря (может, его удаляют)
     if (isNew) LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+/**
+ * Подпись под тем, что помогает цели:
+ * - привычка — только мягкая статистика «За 30 дней — 18 раз»: привычка обычно каждый день, ритм и так понятен;
+ * - дело — сначала расписание, под ним статистика: «По вс» / «За 30 дней — 3 раза». У дела ритм реже
+ *   и у каждого свой — без него непонятно, когда оно будет;
+ * - «после выполнения» — только расписание: его задачи не привязаны к дням календаря, и считать
+ *   «раз за 30 дней» по дням тут нечем.
+ */
+@Composable
+private fun helperText(helper: LinkedRule): String {
+    val rule = helper.rule
+    return when {
+        rule.isHabit -> habitHistoryText(helper.history)
+        rule.repeat is Repeat.AfterDone -> ruleScheduleText(rule)
+        // Две строки: \n — перенос строки, Text его понимает
+        else -> ruleScheduleText(rule) + "\n" + habitHistoryText(helper.history)
+    }
 }

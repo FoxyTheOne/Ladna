@@ -13,6 +13,7 @@ import app.planner.core.domain.model.Reminder
 import app.planner.core.domain.model.Slot
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.model.TaskList
+import app.planner.core.domain.repository.IGoalRepository
 import app.planner.core.domain.repository.IRecurrenceRepository
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.repository.ITaskListRepository
@@ -43,6 +44,7 @@ class ListDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val tasks: ITaskRepository,
     recurrenceRepository: IRecurrenceRepository,
+    goalRepository: IGoalRepository,
     private val listRepository: ITaskListRepository,
     private val inboxNames: IInboxNames,
     private val settingsRepository: ISettingsRepository,
@@ -61,8 +63,10 @@ class ListDetailViewModel @Inject constructor(
         listRepository.observeLists(),
         tasks.observeListTasks(listId),
         recurrenceRepository.observeRules(),
+        // Цели — редактору повторения: дело из этого списка может помогать цели («Помогает цели: …»)
+        goalRepository.observeGoals(),
         todayClock.todayFlow,
-    ) { lists, listTasks, rules, today ->
+    ) { lists, listTasks, rules, goals, today ->
         val list = lists.firstOrNull { it.id == listId }
         ListDetailUiState(
             today = today,
@@ -77,6 +81,7 @@ class ListDetailViewModel @Inject constructor(
                 .filter { it.listId == listId || (it.listId == null && list?.isInbox == true) }
                 .sortedBy { it.title.lowercase() },
             allLists = lists,
+            goals = goals,
             loaded = true,
         )
     }.stateIn(

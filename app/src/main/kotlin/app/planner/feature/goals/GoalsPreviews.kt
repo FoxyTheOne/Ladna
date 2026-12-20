@@ -13,8 +13,10 @@ import app.planner.core.designsystem.preview.PlannerScreenPreviews
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.goal.GoalOverview
 import app.planner.core.domain.goal.stepGroups
+import app.planner.core.domain.model.Repeat
 import app.planner.core.domain.recurrence.HabitHistory
 import app.planner.preview.SampleData
+import java.time.DayOfWeek
 
 /*
  * Превью вкладки «Цели» на выдуманных данных (SampleData).
@@ -87,10 +89,21 @@ private fun GoalPreview() {
             groups = stepGroups(stages, steps),
             stages = stages,
             steps = steps,
-            // Привычка, которая помогает цели, — со строкой статистики под названием
-            habits = listOf(
-                LinkedHabit(
+            // Что помогает цели: привычка (под названием — статистика) и повторяющееся дело
+            // (под названием — расписание, ниже статистика)
+            helpers = listOf(
+                LinkedRule(
                     habitRules[0].copy(title = "Проветривать ванную", goalId = repairGoal.id),
+                    HabitHistory.of(habitRules[0], emptyList(), today),
+                ),
+                LinkedRule(
+                    habitRules[0].copy(
+                        id = 99,
+                        title = "Обойти ванную и записать, что осталось докупить",
+                        repeat = Repeat.OnWeekdays(setOf(DayOfWeek.SUNDAY)),
+                        isHabit = false,
+                        goalId = repairGoal.id,
+                    ),
                     HabitHistory.of(habitRules[0], emptyList(), today),
                 ),
             ),
@@ -110,8 +123,9 @@ private fun GoalPreview() {
             onAddStage = {},
             onEditStage = {},
             onReorder = {},
-            onOpenHabit = {},
+            onOpenRule = {},
             onNewHabit = {},
+            onNewRepeat = {},
             onGoalAction = {},
         )
     }
@@ -148,8 +162,9 @@ private fun GoalDeadlinePassedPreview() {
             onAddStage = {},
             onEditStage = {},
             onReorder = {},
-            onOpenHabit = {},
+            onOpenRule = {},
             onNewHabit = {},
+            onNewRepeat = {},
             onGoalAction = {},
         )
     }
