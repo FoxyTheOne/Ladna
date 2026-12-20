@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432">
+  <!-- В3 «Ромб с рожками»: мотив белорусской вышивки, клетки 4×4 как крестики. Набросок 2026-12-20 -->
+  <rect width="108" height="108" fill="#f7f2e8"/>
+  <rect x="48.25" y="28.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="56.25" y="28.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="52.25" y="32.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="52.25" y="36.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="40.25" y="40.25" width="3.5" height="3.5" fill="#3b3428"/>
+  <rect x="48.25" y="40.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="56.25" y="40.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="64.25" y="40.25" width="3.5" height="3.5" fill="#3b3428"/>
+  <rect x="44.25" y="44.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="60.25" y="44.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="28.25" y="48.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="40.25" y="48.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="52.25" y="48.25" width="3.5" height="3.5" fill="#3b3428"/>
+  <rect x="64.25" y="48.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="76.25" y="48.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="32.25" y="52.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="36.25" y="52.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="48.25" y="52.25" width="3.5" height="3.5" fill="#3b3428"/>
+  <rect x="52.25" y="52.25" width="3.5" height="3.5" fill="#3b3428"/>
+  <rect x="56.25" y="52.25" width="3.5" height="3.5" fill="#3b3428"/>
+  <rect x="68.25" y="52.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="72.25" y="52.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="28.25" y="56.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="40.25" y="56.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="52.25" y="56.25" width="3.5" height="3.5" fill="#3b3428"/>
+  <rect x="64.25" y="56.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="76.25" y="56.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="44.25" y="60.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="60.25" y="60.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="40.25" y="64.25" width="3.5" height="3.5" fill="#3b3428"/>
+  <rect x="48.25" y="64.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="56.25" y="64.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="64.25" y="64.25" width="3.5" height="3.5" fill="#3b3428"/>
+  <rect x="52.25" y="68.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="52.25" y="72.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="48.25" y="76.25" width="3.5" height="3.5" fill="#b5654a"/>
+  <rect x="56.25" y="76.25" width="3.5" height="3.5" fill="#b5654a"/>
+</svg>

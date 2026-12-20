@@ -25,6 +25,7 @@
 | Код только для одной сборки: одноимённые файлы в `src/play` и `src/rustore` (во второй — пустышка) | `agesignals/AgeSignalsChecker.kt` (в обеих папках), `app/build.gradle.kts` (`"playImplementation"`) |
 | Запрос возраста у Google Play там, где его требует закон (Play Age Signals API)                    | `src/play/.../agesignals/AgeSignalsChecker.kt`, `MainActivity.kt`                                   |
 | Языки приложения — один список на всё: какие переводы попадут в APK и `BuildConfig.LOCALES`        | `app/build.gradle.kts` (`appLocales`)                                                               |
+| Иконка приложения и заставки (узор из клеток; наброски — в `design/icon-sketches/`)                 | `res/drawable/ic_launcher_foreground.xml`, `res/drawable/ic_splash.xml`, `res/mipmap-anydpi/ic_launcher.xml` |
 | Релиз с R8: сохранить конструкторы классов, которые библиотека создаёт по имени                   | `app/proguard-rules.pro`, `gradle/libs.versions.toml` (`work`)                                   |
 | Набранное в шторке не теряется после выгрузки из памяти (устойчивый ключ для `key`)                | `common/EditorTarget.kt` (`editorKey`), `common/TaskEditorSheet.kt`                               |
 | Язык отдельно для приложения (Android 13+)                                                         | `app/build.gradle.kts` (`generateLocaleConfig`)                                                     |

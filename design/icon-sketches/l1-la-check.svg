@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432">
+  <!-- Л1 «Ла»: буква Л и галочка вместе дают А (идея — рисунок автора). Набросок 2026-12-20 -->
+  <rect width="108" height="108" fill="#f7f2e8"/>
+  <path d="M36,80 L54,28 L72,80" fill="none" stroke="#dcb48a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- прорезь цвета фона под галочкой: галочка «лежит поверх» буквы и видна в одноцветном режиме -->
+  <path d="M38,50 L48,61 L82,34" fill="none" stroke="#f7f2e8" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38,50 L48,61 L82,34" fill="none" stroke="#b5654a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
