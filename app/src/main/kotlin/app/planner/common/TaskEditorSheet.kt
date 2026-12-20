@@ -193,9 +193,10 @@ fun TaskEditorSheet(
         ?.let(rules::get)
     // Открыто правило повторения (черновик: id = 0 и ruleId) — у него есть пауза
     val ruleId = target.task.ruleId.takeIf { target.task.isRuleDraft }
-    // key(target): открыли другое (например, из дня повторения перешли к правилу) — редактор
-    // начинается заново. Без key поля помнили бы старое: rememberSaveable берёт initial только в первый раз
-    key(target) {
+    // key: открыли другое (например, из дня повторения перешли к правилу) — редактор
+    // начинается заново. Без key поля помнили бы старое: rememberSaveable берёт initial только в первый раз.
+    // Ключ — строка editorKey, а не сам target: иначе набранное терялось после выгрузки из памяти (см. editorKey)
+    key(target.editorKey) {
         TaskEditorSheet(
             initial = target.task,
             lists = lists,

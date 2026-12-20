@@ -32,6 +32,20 @@ data class EditorTarget(
     val ruleGoalId: Long? = null,
     val prepDays: Int? = null,
 ) {
+    /**
+     * Что именно открыто — ключ для `key(...)` в редакторе (см. TaskEditorSheet): сменился ключ —
+     * поля редактора начинаются заново. Отличает задачу, день повторения (у него есть occurrenceDate)
+     * и само повторение (ruleId без даты) — например, когда из дня повторения перешли ко «Всему повторению».
+     *
+     * Почему не сам EditorTarget. Compose запоминает поля шторки (rememberSaveable) «по адресу», и в этот
+     * адрес входит hashCode ключа. У data class hashCode собирается из полей, а в Task есть enum
+     * (статус, часть дня), и у enum hashCode свой в каждом запуске процесса. Пока процесс жив
+     * (поворот экрана), всё совпадает. Но если Android выгрузит приложение из памяти и потом вернёт,
+     * адрес получится другим — и набранный текст не найдётся. У строки hashCode всегда один и тот же.
+     */
+    val editorKey: String
+        get() = "${task.id}/${task.ruleId}/${task.occurrenceDate}/${task.afterRuleId}"
+
     companion object {
         /** Открыть правило повторения: черновик из правила, его повторение, текущая пауза. */
         fun forRule(rule: RecurrenceRule, today: LocalDate) = EditorTarget(

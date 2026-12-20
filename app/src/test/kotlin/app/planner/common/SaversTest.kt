@@ -10,6 +10,7 @@ import app.planner.core.domain.model.Repeat
 import app.planner.core.domain.model.Task
 import app.planner.core.domain.model.TaskStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.time.DayOfWeek.WEDNESDAY
 import java.time.Instant
@@ -78,5 +79,18 @@ class SaversTest {
             ruleGoalId = 2,
         )
         assertEquals(target, roundTrip(EditorTargetSaver, target))
+    }
+
+    /**
+     * Ключ редактора (EditorTarget.editorKey) — строка только из id и дат: после выгрузки из памяти
+     * он тот же, и набранное в шторке находится. День повторения и всё повторение — разные ключи.
+     */
+    @Test
+    fun `editor key is the same after restore and tells a repeat day from the whole repeat`() {
+        val repeatDay = EditorTarget(Task(title = "Полить цветы", ruleId = 5, occurrenceDate = day, status = TaskStatus.DONE))
+        assertEquals(repeatDay.editorKey, roundTrip(EditorTargetSaver, repeatDay)!!.editorKey)
+
+        val wholeRepeat = EditorTarget(Task(title = "Полить цветы", ruleId = 5), repeat = Repeat.Daily)
+        assertNotEquals(repeatDay.editorKey, wholeRepeat.editorKey)
     }
 }

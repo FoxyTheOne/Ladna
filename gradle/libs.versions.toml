@@ -24,6 +24,10 @@ coroutines = "1.11.0"
 reorderable = "3.1.0"
 # Виджет на рабочем столе (Jetpack Glance — «Compose для виджетов»)
 glance = "1.2.0"
+# WorkManager — его использует Glance внутри (обновление виджета). Glance 1.2.0 тянет старый 2.7.1, а у того
+# правило R8 сохраняет класс OverwritingInputMerger, но не его конструктор: в релизе виджет висел
+# на загрузке («has no zero argument constructor»). В 2.12 правило исправлено — подключаем явно, свежей версии
+work = "2.12.0"
 coreKtx = "1.20.0"
 splashscreen = "1.2.0"
 # Блокировка дневника: системное окно «отпечаток или пароль телефона» (BiometricPrompt).
@@ -42,6 +46,7 @@ androidxTestExtJunit = "1.3.0"
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splashscreen" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }

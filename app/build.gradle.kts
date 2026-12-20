@@ -128,6 +128,8 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    // Не для нашего кода, а для Glance: поднимаем версию WorkManager, которую он тянет (см. libs.versions.toml)
+    implementation(libs.androidx.work.runtime)
 
     // Запрос возраста у Google Play — только в сборке для Google Play: в RuStore-сборке Google Play может не быть.
     // Кавычки — потому что «playImplementation» появляется из productFlavors выше, и готового
