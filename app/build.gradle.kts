@@ -129,6 +129,11 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
 
+    // Запрос возраста у Google Play — только в сборке для Google Play: в RuStore-сборке Google Play может не быть.
+    // Кавычки — потому что «playImplementation» появляется из productFlavors выше, и готового
+    // имени-функции для него Gradle не создаёт
+    "playImplementation"(libs.play.age.signals)
+
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.viewmodel.compose)

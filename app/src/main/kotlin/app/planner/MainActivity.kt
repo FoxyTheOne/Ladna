@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.planner.agesignals.AgeSignalsChecker
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.ThemeMode
 import app.planner.feature.onboarding.OnboardingScreen
@@ -82,6 +83,11 @@ class MainActivity : FragmentActivity() {
         // (savedInstanceState == null): после поворота экрана Activity создаётся заново с тем же Intent,
         // и без этой проверки дневник открывался бы снова при каждом повороте
         if (savedInstanceState == null) handleOpen(intent)
+
+        // Возрастной сигнал Google Play — только где его требует закон (см. AgeSignalsChecker), и тоже только
+        // при настоящем запуске, а не при каждом пересоздании экрана (поворот, смена темы).
+        // В сборке для RuStore этот вызов ничего не делает
+        if (savedInstanceState == null) AgeSignalsChecker.checkOnLaunch(this)
 
         // Сигнал системы, а не другого приложения, поэтому RECEIVER_NOT_EXPORTED: чужим он не нужен
         ContextCompat.registerReceiver(

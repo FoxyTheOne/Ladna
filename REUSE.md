@@ -17,17 +17,19 @@
 
 ## Настройка проекта
 
-| Задача                                                                                      | Где смотреть                                                                    |
-|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| Модули: `app`, `core:domain` (чистый Kotlin), `core:data`, `core:designsystem`              | `settings.gradle.kts`, `build.gradle.kts` каждого модуля                        |
-| Версии библиотек в одном месте (version catalog)                                            | `gradle/libs.versions.toml`                                                     |
-| Две сборки для двух магазинов (product flavors) и флаг в BuildConfig                        | `app/build.gradle.kts` (`productFlavors`, `SHOW_DONATE`)                        |
-| Языки приложения — один список на всё: какие переводы попадут в APK и `BuildConfig.LOCALES` | `app/build.gradle.kts` (`appLocales`)                                           |
-| Язык отдельно для приложения (Android 13+)                                                  | `app/build.gradle.kts` (`generateLocaleConfig`)                                 |
-| App Bundle без деления по языкам: все переводы на любом телефоне                            | `app/build.gradle.kts` (`bundle { language { enableSplit = false } }`)          |
-| Hilt: точка входа приложения и что запускается вместе с процессом                           | `PlannerApplication.kt`                                                         |
-| Hilt-модуль хранилищ: база, настройки, привязка интерфейсов к реализациям (`@Binds`)        | `data/di/DataModule.kt`                                                         |
-| Заставка при запуске (SplashScreen API)                                                     | `MainActivity.kt` (`installSplashScreen`), `app/src/main/res/values/themes.xml` |
+| Задача                                                                                             | Где смотреть                                                                                        |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| Модули: `app`, `core:domain` (чистый Kotlin), `core:data`, `core:designsystem`                     | `settings.gradle.kts`, `build.gradle.kts` каждого модуля                                            |
+| Версии библиотек в одном месте (version catalog)                                                   | `gradle/libs.versions.toml`                                                                         |
+| Две сборки для двух магазинов (product flavors) и флаг в BuildConfig                               | `app/build.gradle.kts` (`productFlavors`, `SHOW_DONATE`)                                            |
+| Код только для одной сборки: одноимённые файлы в `src/play` и `src/rustore` (во второй — пустышка) | `agesignals/AgeSignalsChecker.kt` (в обеих папках), `app/build.gradle.kts` (`"playImplementation"`) |
+| Запрос возраста у Google Play там, где его требует закон (Play Age Signals API)                    | `src/play/.../agesignals/AgeSignalsChecker.kt`, `MainActivity.kt`                                   |
+| Языки приложения — один список на всё: какие переводы попадут в APK и `BuildConfig.LOCALES`        | `app/build.gradle.kts` (`appLocales`)                                                               |
+| Язык отдельно для приложения (Android 13+)                                                         | `app/build.gradle.kts` (`generateLocaleConfig`)                                                     |
+| App Bundle без деления по языкам: все переводы на любом телефоне                                   | `app/build.gradle.kts` (`bundle { language { enableSplit = false } }`)                              |
+| Hilt: точка входа приложения и что запускается вместе с процессом                                  | `PlannerApplication.kt`                                                                             |
+| Hilt-модуль хранилищ: база, настройки, привязка интерфейсов к реализациям (`@Binds`)               | `data/di/DataModule.kt`                                                                             |
+| Заставка при запуске (SplashScreen API)                                                            | `MainActivity.kt` (`installSplashScreen`), `app/src/main/res/values/themes.xml`                     |
 
 ## Чистая архитектура
 

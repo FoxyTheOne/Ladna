@@ -74,6 +74,7 @@ Kotlin и Jetpack Compose, чистая архитектура. Четыре м�
 | Напоминания            | AlarmManager, уведомления с кнопками, BroadcastReceiver (в том числе после перезагрузки)           |
 | Виджет                 | Jetpack Glance                                                                                     |
 | Блокировка дневника    | androidx.biometric                                                                                 |
+| Возраст (Google Play)  | Play Age Signals API — только там, где его требует закон, и только в сборке `play`                 |
 | Перетаскивание строк   | [Reorderable](https://github.com/Calvin-LL/Reorderable)                                            |
 | Тесты                  | JUnit — правила `domain` и формат копии; инструментальные — миграции базы и копия «туда и обратно» |
 
@@ -87,7 +88,7 @@ Kotlin и Jetpack Compose, чистая архитектура. Четыре м�
 Ключи и секреты не нужны — достаточно Android Studio (JDK 17). Есть две сборки, они отличаются
 только мелочами магазина:
 
-- `play` — для Google Play;
+- `play` — для Google Play (с запросом возраста там, где его требует закон, — `src/play`);
 - `rustore` — для RuStore (с кнопкой «Поддержать проект»).
 
 ```
@@ -176,7 +177,8 @@ settings, backup) and `core:designsystem` (theme and shared components).
 
 Hilt (KSP), Coroutines and Flow, Room (16 schema versions, every migration covered by a test),
 DataStore Preferences, kotlinx.serialization, AlarmManager and notifications, Jetpack Glance,
-androidx.biometric, [Reorderable](https://github.com/Calvin-LL/Reorderable).
+androidx.biometric, [Reorderable](https://github.com/Calvin-LL/Reorderable), Play Age Signals API
+(Google Play build only, where the law requires it).
 
 Code comments are in Russian: the project doubles as my own study notes, so classes explain not only
 *what* they do but *why* it is done this way.
@@ -184,7 +186,8 @@ Code comments are in Russian: the project doubles as my own study notes, so clas
 ## Building
 
 No keys or secrets are needed — just Android Studio (JDK 17). There are two flavors that differ only
-in store details: `play` (Google Play) and `rustore` (RuStore, with a “Support the project” button).
+in store details: `play` (Google Play, with the age signal request where the law requires it)
+and `rustore` (RuStore, with a “Support the project” button).
 
 ```
 ./gradlew assemblePlayDebug
