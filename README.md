@@ -48,7 +48,8 @@
 - **Виджет «Сегодня».** План дня, привычки и лекарства с галочками — отметить, не открывая
   приложение.
 - **Данные только на телефоне.** Приложению не нужен интернет. Копия — в файл и обратно, плюс
-  резервная копия Android при переезде на новый телефон.
+  резервная копия Android при переезде на новый телефон. Подробно — в
+  [политике конфиденциальности](https://foxytheone.github.io/Ladna/privacy-policy.html).
 - **Для всех.** Английский, русский и белорусский языки, светлая «бумажная» и три тёмные темы, цвета
   системы (Material You), крупный шрифт, TalkBack, планшеты и складные телефоны.
 
@@ -116,7 +117,8 @@ Kotlin и Jetpack Compose, чистая архитектура. Четыре м�
 знать, где и как.
 
 Сторонние материалы: библиотеки с открытыми лицензиями (Android Jetpack, Kotlin, Hilt, Reorderable и
-другие — Apache 2.0). Полный список с лицензиями будет на странице лицензий на сайте.
+другие — Apache 2.0). Полный список с лицензиями — на
+[странице лицензий](https://foxytheone.github.io/Ladna/licenses.html).
 
 ---
 
@@ -165,7 +167,8 @@ reminds, but never pushes:
 - **“Today” widget.** The day's plan, habits and medications with checkboxes — tick them off without
   opening the app.
 - **Your data stays on your phone.** The app needs no internet. Export to a file and back, plus
-  Android backup when moving to a new phone.
+  Android backup when moving to a new phone. Details are in the
+  [privacy policy](https://foxytheone.github.io/Ladna/privacy-policy.html).
 - **For everyone.** English, Russian and Belarusian, a light “paper” theme and three dark ones,
   system colors (Material You), large fonts, TalkBack, tablets and foldables.
 
@@ -214,4 +217,5 @@ If you would like to use any of it, please write to me — I am very likely fine
 to know where and how.
 
 Third-party material: open-source libraries (Android Jetpack, Kotlin, Hilt, Reorderable and others —
-Apache 2.0). The full list with licenses will be on the licenses page on the website.
+Apache 2.0). The full list with licenses is on the
+[licenses page](https://foxytheone.github.io/Ladna/licenses.html).

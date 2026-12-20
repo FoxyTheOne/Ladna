@@ -195,6 +195,14 @@
     <string name="import_confirm_action">Restore</string>
     <string name="support_text">The app is completely free and has no ads. If it helps you, I\'d be glad of your support:</string>
     <string name="support_link">Support the project (Boosty)</string>
+    <!-- О приложении (внизу настроек) -->
+    <string name="settings_about">about the app</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_licenses">Licenses</string>
+    <string name="about_site">Author\'s website</string>
+    <string name="about_version">Version %1$s</string>
+    <!-- На каком языке открыть страницы политики и лицензий: это якорь раздела страницы (#en, #ru, #be) -->
+    <string name="about_page_lang">en</string>
 
     <!-- Скоро -->
 

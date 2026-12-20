@@ -188,6 +188,14 @@
     <string name="import_confirm_action">Восстановить</string>
     <string name="support_text">Приложение полностью бесплатное и без рекламы. Если оно вам помогает, буду рада поддержке:</string>
     <string name="support_link">Поддержать проект (Boosty)</string>
+    <!-- О приложении (внизу настроек) -->
+    <string name="settings_about">о приложении</string>
+    <string name="about_privacy">Политика конфиденциальности</string>
+    <string name="about_licenses">Лицензии</string>
+    <string name="about_site">Сайт автора</string>
+    <string name="about_version">Версия %1$s</string>
+    <!-- На каком языке открыть страницы политики и лицензий: это якорь раздела страницы (#en, #ru, #be) -->
+    <string name="about_page_lang">ru</string>
 
     <string name="cd_add_task">Добавить задачу</string>
     <string name="cd_add_to_day">Добавить на %s</string>

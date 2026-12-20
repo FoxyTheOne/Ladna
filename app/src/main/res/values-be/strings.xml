@@ -189,6 +189,14 @@
     <string name="import_confirm_action">Аднавіць</string>
     <string name="support_text">Праграма цалкам бясплатная і без рэкламы. Калі яна вам дапамагае, буду рада падтрымцы:</string>
     <string name="support_link">Падтрымаць праект (Boosty)</string>
+    <!-- О приложении (внизу настроек) -->
+    <string name="settings_about">пра праграму</string>
+    <string name="about_privacy">Палітыка канфідэнцыяльнасці</string>
+    <string name="about_licenses">Ліцэнзіі</string>
+    <string name="about_site">Сайт аўтаркі</string>
+    <string name="about_version">Версія %1$s</string>
+    <!-- На каком языке открыть страницы политики и лицензий: это якорь раздела страницы (#en, #ru, #be) -->
+    <string name="about_page_lang">be</string>
 
     <string name="cd_add_task">Дадаць задачу</string>
     <string name="cd_add_to_day">Дадаць на %s</string>

@@ -149,6 +149,8 @@
 | Когда дневник закрывается снова (свернули дольше минуты, погас экран)      | `domain/diary/DiaryLockRules.kt`                                             |
 | Пустая карточка в списке недавних приложений, пока открыт закрытый дневник | `navigation/PlannerApp.kt` (`setRecentsScreenshotEnabled`)                   |
 | Экспорт копии при закрытом дневнике — только после отпечатка               | `feature/settings/SettingsScreen.kt` (`confirmIfDiaryLocked`)                |
+| Политика и лицензии — страницы на сайте, без интернета в приложении       | `docs/privacy-policy.html`, `docs/licenses.html`, `feature/settings/SettingsScreen.kt` (`openLink`) |
+| Открыть страницу сразу на языке приложения (якорь `#ru` / `#en` / `#be`)   | `feature/settings/SettingsScreen.kt`, строка `about_page_lang`                 |
 
 ## Тесты
 

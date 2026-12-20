@@ -24,14 +24,17 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -85,9 +88,20 @@ import java.time.LocalTime
 private const val DONATE_URL = "https://boosty.to/foxynest/donate"
 
 /**
+ * Политика конфиденциальности и лицензии — страницы в этом же репозитории (папка `docs`),
+ * их показывает GitHub Pages. Не экраны в приложении: так их можно поправить без нового выпуска,
+ * а приложению не нужен интернет — ссылку открывает браузер телефона
+ */
+private const val PRIVACY_URL = "https://foxytheone.github.io/Ladna/privacy-policy.html"
+private const val LICENSES_URL = "https://foxytheone.github.io/Ladna/licenses.html"
+
+/** Сайт автора — тот же, что в RadioJourney. Английская версия сайта лежит в папке `en/`. */
+private const val SITE_URL = "https://foxytheone.github.io/"
+
+/**
  * Экран настроек: планирование (что делать с несделанным), внешний вид (тема),
  * данные и приватность (блокировка дневника, экспорт и восстановление из файла)
- * и — в сборке для RuStore — «Поддержать проект».
+ * и «О приложении» (политика, лицензии, сайт, версия; в сборке для RuStore — ещё «Поддержать проект»).
  *
  * Сами настройки хранятся в DataStore (см. `DataStoreSettingsRepository`), экран лишь
  * показывает текущие значения и отправляет изменения в [SettingsViewModel].
@@ -107,8 +121,13 @@ fun SettingsScreen(
     // ContentResolver — системный «посредник», через который читаются и пишутся файлы,
     // выбранные пользователем (в том числе на Google Диске или флешке)
     val resolver = LocalContext.current.contentResolver
-    // Открывает ссылку в браузере (для кнопки «Поддержать»)
+    // Открывает ссылку в браузере («Поддержать», страницы в «О приложении»). runCatching — на случай,
+    // если на телефоне нет ни одного браузера: тогда openUri бросает исключение, а приложение не должно падать
     val uriHandler = LocalUriHandler.current
+    val openLink: (String) -> Unit = { url -> runCatching { uriHandler.openUri(url) } }
+    // Язык, на котором открыть страницы политики и лицензий: на них три раздела с якорями #ru, #en, #be.
+    // Берём из ресурсов, а не из настроек телефона, — чтобы совпадал с языком самого приложения
+    val pageLang = stringResource(R.string.about_page_lang)
 
     // Всё ли в порядке с напоминаниями — для подписи под «Надёжностью напоминаний».
     // Перепроверяем при каждом возвращении на экран: человек мог поменять настройки Android
@@ -182,7 +201,12 @@ fun SettingsScreen(
             confirmIfDiaryLocked(exportTitle) { exportLauncher.launch("ladna-${LocalDate.now()}.json") }
         },
         onImport = { confirmIfDiaryLocked(importTitle, pickRestoreFile) },
-        onDonate = { uriHandler.openUri(DONATE_URL) },
+        onDonate = { openLink(DONATE_URL) },
+        appVersion = BuildConfig.VERSION_NAME,
+        onOpenPrivacy = { openLink("$PRIVACY_URL#$pageLang") },
+        onOpenLicenses = { openLink("$LICENSES_URL#$pageLang") },
+        // У сайта две версии: русская (её же показываем по-белорусски) и английская
+        onOpenSite = { openLink(if (pageLang == "en") "${SITE_URL}en/" else SITE_URL) },
         diaryLockAvailable = diaryLockAvailable,
         onDiaryLock = onDiaryLock,
         onOpenScreenLock = { context.startActivity(DiaryLock.screenLockSettings()) },
@@ -264,6 +288,8 @@ private fun SamplesDeleteDialog(cleanup: SampleCleanup, onConfirm: () -> Unit, o
  * @param onOpenScreenLock открыть настройки телефона, где включают блокировку экрана.
  * @param hasSamples есть ли примеры из знакомства, которые можно удалить, — тогда видна строка «Удалить все примеры».
  * @param onDeleteSamples нажали «Удалить все примеры» — экран покажет окно, что именно удалится ([SamplesDeleteDialog]).
+ * @param appVersion версия приложения («0.1») — внизу раздела «О приложении».
+ * @param onOpenPrivacy, onOpenLicenses, onOpenSite открыть в браузере политику, лицензии, сайт автора.
  * @param showDonate показывать ли «Поддержать проект». В приложении это BuildConfig.SHOW_DONATE:
  *   true в сборке для RuStore, false для Google Play — правила Play запрещают вести
  *   пользователя на сторонние способы оплаты, кроме пожертвований на благотворительность.
@@ -285,6 +311,10 @@ fun SettingsContent(
     onExport: () -> Unit,
     onImport: () -> Unit,
     onDonate: () -> Unit,
+    appVersion: String,
+    onOpenPrivacy: () -> Unit = {},
+    onOpenLicenses: () -> Unit = {},
+    onOpenSite: () -> Unit = {},
     diaryLockAvailable: Boolean = true,
     onDiaryLock: (on: Boolean) -> Unit = {},
     onOpenScreenLock: () -> Unit = {},
@@ -519,14 +549,33 @@ fun SettingsContent(
                 ActionRow(Icons.Outlined.DeleteSweep, stringResource(R.string.samples_delete), onDeleteSamples)
             }
 
+            // --- О приложении: страницы на сайте, «Поддержать» (только RuStore) и версия. В самом низу:
+            // это нужно редко. Потом сюда же — «Оценить» и «Поделиться» ---
+            SectionLabel(
+                stringResource(R.string.settings_about),
+                modifier = Modifier.padding(top = 16.dp)
+            )
+            ActionRow(Icons.Outlined.PrivacyTip, stringResource(R.string.about_privacy), onOpenPrivacy)
+            DashedRule()
+            ActionRow(Icons.Outlined.Description, stringResource(R.string.about_licenses), onOpenLicenses)
+            DashedRule()
+            ActionRow(Icons.Outlined.Language, stringResource(R.string.about_site), onOpenSite)
+
             if (showDonate) {
                 Text(
                     stringResource(R.string.support_text),
                     color = paper.inkMuted,
-                    modifier = Modifier.padding(top = 32.dp),
+                    modifier = Modifier.padding(top = 24.dp),
                 )
                 ActionRow(Icons.Outlined.LocalCafe, stringResource(R.string.support_link), onDonate)
             }
+
+            Text(
+                stringResource(R.string.about_version, appVersion),
+                color = paper.inkMuted,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 24.dp),
+            )
         }
     }
 }
@@ -752,7 +801,7 @@ private fun SettingTitle(text: String) {
     )
 }
 
-/** Строка-кнопка с иконкой: «Экспорт в файл», «Поддержать проект». */
+/** Строка-кнопка с иконкой: «Экспорт в файл», «Лицензии», «Поддержать проект». */
 @Composable
 private fun ActionRow(icon: ImageVector, text: String, onClick: () -> Unit) {
     Row(

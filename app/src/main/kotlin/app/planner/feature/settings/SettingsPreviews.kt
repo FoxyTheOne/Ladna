@@ -39,6 +39,7 @@ private fun SettingsPreview() {
             onExport = {},
             onImport = {},
             onDonate = {},
+            appVersion = "0.1",
             hasSamples = true,
         )
     }
