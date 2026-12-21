@@ -399,6 +399,7 @@
     <string name="medications_section">medications</string>
     <string name="medications_empty">Vitamins and medications — with dose, dose times and reminders.</string>
     <string name="medications_finished">course finished</string>
+    <string name="medications_disclaimer">Reminders help you remember, but they don’t replace advice from a doctor. Ladna is not a medical device.</string>
     <string name="habits_and_medications">Habits and medications</string>
     <string name="cd_mark_taken">Mark as taken</string>
     <string name="medication_name_hint">What to take? For example, “Vitamin D”</string>

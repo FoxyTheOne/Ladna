@@ -280,6 +280,19 @@ fun HabitsContent(
                         DashedRule()
                     }
                 }
+                // Оговорка про здоровье: Google советует приложениям с напоминаниями о лекарствах
+                // прямо внутри приложения сказать, что они не заменяют врача. Тихо, мелко, в самом
+                // конце — и только когда лекарства есть: без них оговорка ни к чему
+                if (state.medications.isNotEmpty() || state.finishedMedications.isNotEmpty()) {
+                    item(key = "meds_disclaimer") {
+                        Text(
+                            stringResource(R.string.medications_disclaimer),
+                            color = paper.inkMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 24.dp, end = 8.dp),
+                        )
+                    }
+                }
             }
         }
 

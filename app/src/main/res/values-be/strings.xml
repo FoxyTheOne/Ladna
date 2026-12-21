@@ -407,6 +407,7 @@
     <string name="medications_section">лекі</string>
     <string name="medications_empty">Вітаміны і лекі — з дозай, часам прыёму і напамінамі.</string>
     <string name="medications_finished">курс скончыўся</string>
+    <string name="medications_disclaimer">Напаміны дапамагаюць не забыць, але не замяняюць парад лекара. Ладна не з\'яўляецца медыцынскім вырабам.</string>
     <string name="habits_and_medications">Звычкі і лекі</string>
     <string name="cd_mark_taken">Адзначыць прыём</string>
     <string name="medication_name_hint">Што прымаць? Напрыклад, «Вітамін D»</string>

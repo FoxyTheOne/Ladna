@@ -406,6 +406,7 @@
     <string name="medications_section">лекарства</string>
     <string name="medications_empty">Витамины и лекарства — с дозой, временем приёма и напоминаниями.</string>
     <string name="medications_finished">курс закончился</string>
+    <string name="medications_disclaimer">Напоминания помогают не забыть, но не заменяют советов врача. Ладна не является медицинским изделием.</string>
     <string name="habits_and_medications">Привычки и лекарства</string>
     <string name="cd_mark_taken">Отметить приём</string>
     <string name="medication_name_hint">Что принимать? Например, «Витамин D»</string>
