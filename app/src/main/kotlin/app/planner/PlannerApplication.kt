@@ -1,6 +1,8 @@
 package app.planner
 
 import android.app.Application
+import android.text.format.DateFormat
+import app.planner.common.DateTexts
 import app.planner.reminders.ReminderNotifications
 import app.planner.reminders.ReminderSync
 import app.planner.widget.WidgetUpdater
@@ -35,6 +37,9 @@ class PlannerApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Время в тексте — «18:30» или «6:30 PM», как выбрано в настройках телефона.
+        // Здесь, а не в MainActivity: время пишут и виджет, и уведомления, а они живут без экранов
+        DateTexts.is24Hour = { DateFormat.is24HourFormat(this) }
         reminderNotifications.createChannels()
         reminderSync.start()
         widgetUpdater.start()

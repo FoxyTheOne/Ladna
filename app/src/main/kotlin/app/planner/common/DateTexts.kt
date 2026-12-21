@@ -62,7 +62,31 @@ object DateTexts {
         }
     }
 
-    fun time(time: LocalTime): String = DateTimeFormatter.ofPattern("HH:mm", locale).format(time)
+    /**
+     * 24-часовой ли формат времени выбран в настройках телефона.
+     *
+     * Это «вопрос», а не готовый ответ: функция спрашивает телефон каждый раз заново, поэтому
+     * если человек переключит 12/24 в настройках, Ладна сразу начнёт писать время по-новому.
+     * Узнать настройку можно только через Context (`DateFormat.is24HourFormat(context)`),
+     * а у DateTexts его нет — поэтому настоящий «вопрос» подставляет [app.planner.PlannerApplication]
+     * при запуске. До этого (и в юнит-тестах, где телефона нет) — 24 часа, как у нас было всегда.
+     */
+    var is24Hour: () -> Boolean = { true }
+
+    /**
+     * «18:30» или «6:30 PM» — по настройке телефона ([is24Hour]).
+     * В 24-часовом формате ведущий ноль есть («08:00» — так ровнее столбик времени),
+     * в 12-часовом его не пишут («8:00 AM»). «AM»/«PM» Java берёт из языка телефона.
+     */
+    fun time(time: LocalTime): String =
+        DateTimeFormatter.ofPattern(if (is24Hour()) "HH:mm" else "h:mm a", locale).format(time)
+
+    /**
+     * Подпись часа в сетке дня: «18» или «6 PM». Минут нет — в сетке только целые часы.
+     */
+    fun hour(hour: Int): String =
+        if (is24Hour()) "%02d".format(locale, hour)
+        else DateTimeFormatter.ofPattern("h a", locale).format(LocalTime.of(hour, 0))
 
     /** С какого дня начинается неделя по языку телефона: в России и Беларуси — пн, в США — вс. */
     fun firstDayOfWeek(): DayOfWeek = WeekFields.of(locale).firstDayOfWeek

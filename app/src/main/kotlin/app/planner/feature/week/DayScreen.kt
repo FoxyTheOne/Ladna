@@ -237,11 +237,12 @@ fun DayContent(
                         .clickable { onPickSlot(Slot(date, time = LocalTime.of(hour, 0))) },
                 ) {
                     Text(
-                        "%02d".format(hour),
+                        DateTexts.hour(hour),
                         color = paper.inkMuted,
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier
-                            .width(36.dp)
+                            // «12 PM» шире, чем «12»: столбик часов шире, чтобы подпись не переносилась
+                            .width(if (DateTexts.is24Hour()) 36.dp else 48.dp)
                             .padding(top = 4.dp),
                     )
                     Column(Modifier.weight(1f)) {

@@ -82,7 +82,8 @@ fun PlannerTimePickerDialog(
     val state = rememberTimePickerState(
         initialHour = initial.hour,
         initialMinute = initial.minute,
-        is24Hour = true
+        // Циферблат с AM/PM или без — как в настройках телефона и как время в тексте
+        is24Hour = DateTexts.is24Hour()
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
