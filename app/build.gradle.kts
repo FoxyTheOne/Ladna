@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -15,6 +17,16 @@ val appLocales = listOf("en", "ru", "be")
 // Собираем здесь, а не внутри defaultConfig { }: внутри этого блока Android Studio ждёт только
 // настройки defaultConfig и подчёркивает обычные функции списка (joinToString) как «подозрительные»
 val appLocalesJavaArray = appLocales.joinToString(prefix = "{", postfix = "}") { "\"$it\"" }
+
+// Данные ключа подписи для релиза берутся из файла keystore.properties в корне проекта — как в RadioJourney.
+// Сам файл и ключ в репозиторий не попадают (см. .gitignore): тот, у кого есть ключ, может выпускать
+// обновления приложения от имени автора. Если файла нет (например, проект скачал кто-то другой),
+// релиз просто соберётся без подписи, а отладочная сборка работает как обычно.
+// В файле четыре строки: storeFile (путь к ключу), storePassword, keyAlias, keyPassword
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) keystorePropertiesFile.inputStream().use { load(it) }
+}
 
 android {
     namespace = "app.planner"
@@ -68,6 +80,18 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                // Путь в файле — от корня проекта или полный, например C:/keys/ladna-upload.jks
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -76,6 +100,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Подписываем, только если ключ есть: без keystore.properties релиз соберётся неподписанным
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
