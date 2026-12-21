@@ -1,12 +1,13 @@
 package app.planner
 
 import android.app.Application
-import android.text.format.DateFormat
+import android.provider.Settings
 import app.planner.common.DateTexts
 import app.planner.reminders.ReminderNotifications
 import app.planner.reminders.ReminderSync
 import app.planner.widget.WidgetUpdater
 import dagger.hilt.android.HiltAndroidApp
+import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -37,9 +38,19 @@ class PlannerApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Язык дат — такой же, как у экранов, даже если язык Ладны поменяли, пока она была в фоне
+        registerActivityLifecycleCallbacks(LocaleSync)
         // Время в тексте — «18:30» или «6:30 PM», как выбрано в настройках телефона.
-        // Здесь, а не в MainActivity: время пишут и виджет, и уведомления, а они живут без экранов
-        DateTexts.is24Hour = { DateFormat.is24HourFormat(this) }
+        // Здесь, а не в MainActivity: время пишут и виджет, и уведомления, а они живут без экранов.
+        // Не DateFormat.is24HourFormat(this): если в настройках выбрано «как принято для языка»,
+        // он смотрит на язык самого Application, а тот после смены языка в фоне остаётся старым
+        // (см. LocaleSync). Поэтому язык берём из Locale.getDefault() — его LocaleSync держит свежим
+        DateTexts.is24Hour = {
+            DateTexts.is24HourFor(
+                Settings.System.getString(contentResolver, Settings.System.TIME_12_24),
+                Locale.getDefault(),
+            )
+        }
         reminderNotifications.createChannels()
         reminderSync.start()
         widgetUpdater.start()

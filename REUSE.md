@@ -143,6 +143,8 @@
 | Широкое окно (планшет, телефон боком): боковая панель вместо нижней                            | `common/WindowWidth.kt`, `navigation/PlannerApp.kt`  |
 | Экраны не растягиваются на планшете: колонка до 640dp по центру                                | `common/WindowWidth.kt` (`PageWidth`)                |
 | «Неделя» на планшете — разворот ежедневника и лоток сбоку                                      | `feature/week/WeekScreen.kt`                         |
+| Время «18:30» или «6:30 PM» — по настройке телефона 12/24                                     | `common/DateTexts.kt` (`is24Hour`, `is24HourFor`), `PlannerApplication.kt` |
+| Даты на языке приложения, даже если язык сменили, пока приложение было в фоне                  | `LocaleSync.kt`                                                            |
 
 ## Приватность
 

@@ -46,4 +46,18 @@ class DateTextsTimeTest {
         assertEquals("12:00 PM", DateTexts.time(LocalTime.NOON))
         assertEquals("9 AM", DateTexts.hour(9))
     }
+
+    @Test
+    fun `настройка телефона важнее языка`() {
+        assertEquals(true, DateTexts.is24HourFor("24", Locale.US))
+        assertEquals(false, DateTexts.is24HourFor("12", Locale.forLanguageTag("ru-RU")))
+    }
+
+    @Test
+    fun `без настройки — как принято для языка`() {
+        // В США пишут «6:30 PM», в России и Беларуси — «18:30»
+        assertEquals(false, DateTexts.is24HourFor(null, Locale.US))
+        assertEquals(true, DateTexts.is24HourFor(null, Locale.forLanguageTag("ru-RU")))
+        assertEquals(true, DateTexts.is24HourFor(null, Locale.forLanguageTag("be-BY")))
+    }
 }

@@ -4,13 +4,16 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
 
-/** Даты по-человечески с учётом языка системы. */
+/** Даты по-человечески с учётом языка приложения (`Locale.getDefault()`, свежим его держит [app.planner.LocaleSync]). */
 object DateTexts {
     private val locale: Locale get() = Locale.getDefault()
 
@@ -67,11 +70,29 @@ object DateTexts {
      *
      * Это «вопрос», а не готовый ответ: функция спрашивает телефон каждый раз заново, поэтому
      * если человек переключит 12/24 в настройках, Ладна сразу начнёт писать время по-новому.
-     * Узнать настройку можно только через Context (`DateFormat.is24HourFormat(context)`),
-     * а у DateTexts его нет — поэтому настоящий «вопрос» подставляет [app.planner.PlannerApplication]
+     * Настройку телефона можно прочитать только через Context, а у DateTexts его нет — поэтому
+     * настоящий «вопрос» (через [is24HourFor]) подставляет [app.planner.PlannerApplication]
      * при запуске. До этого (и в юнит-тестах, где телефона нет) — 24 часа, как у нас было всегда.
      */
     var is24Hour: () -> Boolean = { true }
+
+    /**
+     * Решает «12 или 24 часа» по настройке телефона `setting` и языку `locale`.
+     *
+     * В настройках Android (Settings.System.TIME_12_24) лежит "24", "12" или ничего —
+     * «как принято для языка». Тогда смотрим, как этот язык сам пишет короткое время:
+     * если в образце есть «H» (часы 0–23, как в «HH:mm»), то 24 часа; если «h» («h:mm a») — 12.
+     * Так делает и Android (`DateFormat.is24HourFormat`), только он берёт язык из Context,
+     * а нам нужен свежий язык процесса — см. [app.planner.LocaleSync].
+     * Отдельная функция без Android — чтобы проверить её юнит-тестом.
+     */
+    fun is24HourFor(setting: String?, locale: Locale): Boolean = when (setting) {
+        "24" -> true
+        "12" -> false
+        else -> DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+            null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale
+        ).let { 'H' in it || 'k' in it }
+    }
 
     /**
      * «18:30» или «6:30 PM» — по настройке телефона ([is24Hour]).
