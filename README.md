@@ -90,7 +90,7 @@ Kotlin и Jetpack Compose, чистая архитектура. Четыре м�
 только мелочами магазина:
 
 - `play` — для Google Play (с запросом возраста там, где его требует закон, — `src/play`);
-- `rustore` — для RuStore (с кнопкой «Поддержать проект»).
+- `rustore` — для RuStore (с кнопкой «Поддержать проект»). В RuStore Ладна пока не публикуется: сборка оставлена на будущее.
 
 ```
 ./gradlew assemblePlayDebug
@@ -190,7 +190,8 @@ Code comments are in Russian: the project doubles as my own study notes, so clas
 
 No keys or secrets are needed — just Android Studio (JDK 17). There are two flavors that differ only
 in store details: `play` (Google Play, with the age signal request where the law requires it)
-and `rustore` (RuStore, with a “Support the project” button).
+and `rustore` (RuStore, with a “Support the project” button). Ladna is not published in RuStore yet;
+this flavor is kept for the future.
 
 ```
 ./gradlew assemblePlayDebug
