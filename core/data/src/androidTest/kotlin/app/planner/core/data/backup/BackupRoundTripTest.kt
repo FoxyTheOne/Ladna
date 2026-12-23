@@ -25,6 +25,7 @@ import app.planner.core.domain.model.Repeat
 import app.planner.core.domain.model.TaskStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayInputStream
@@ -158,6 +159,33 @@ class BackupRoundTripTest {
         } finally {
             source.close()
             target.close()
+        }
+    }
+
+    /**
+     * Файл прочитался, но внутри испорчен (вместо даты — случайный текст). Восстановление бросает исключение,
+     * а прежние данные остаются целыми: удаление старого и запись нового — одна транзакция.
+     */
+    @Test
+    fun damagedCopy_keepsTheOldData() = runBlocking {
+        val db = newDb()
+        try {
+            db.taskListDao().insertAll(listOf(TaskListEntity(1, "Дом", ListColor.OCHRE, 0, false)))
+            val manager = BackupManager(db)
+            val damaged = """
+                {"formatVersion":17,"exportedAt":"2026-12-21T10:00:00Z","lists":[],
+                 "tasks":[{"id":1,"title":"Лампа","date":"не дата","createdAt":"2026-12-21T10:00:00Z"}]}
+            """.trimIndent()
+
+            val copy = manager.read(ByteArrayInputStream(damaged.toByteArray()))
+            assertEquals(1, copy.taskCount)
+            val result = runCatching { manager.restore(copy) }
+
+            assertTrue(result.isFailure)
+            assertEquals(listOf("Дом"), db.taskListDao().getAll().map { it.name })
+            assertTrue(db.taskDao().getAll().isEmpty())
+        } finally {
+            db.close()
         }
     }
 }

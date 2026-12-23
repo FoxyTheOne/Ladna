@@ -2,6 +2,7 @@ package app.planner.common
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -11,8 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.planner.R
-import app.planner.core.data.backup.BackupManager
-import app.planner.core.data.backup.BackupSnapshot
+import app.planner.core.domain.backup.BackupCopy
+import app.planner.core.domain.backup.IBackupManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,32 +35,46 @@ import javax.inject.Inject
  * Работа с файлом идёт в `Dispatchers.IO` — отдельных потоках для диска и сети, чтобы интерфейс не подвисал.
  */
 class RestoreFlow @Inject constructor(
-    private val backup: BackupManager,
+    private val backup: IBackupManager,
     private val messages: MessageBus,
 ) {
     /** Прочитанная копия ждёт подтверждения; null — ничего не ждёт. */
-    private val _pending = MutableStateFlow<BackupSnapshot?>(null)
-    val pending: StateFlow<BackupSnapshot?> = _pending.asStateFlow()
+    private val _pending = MutableStateFlow<BackupCopy?>(null)
+    val pending: StateFlow<BackupCopy?> = _pending.asStateFlow()
 
     /** Прочитать выбранный файл. Не получилось — «Не удалось прочитать файл», базу не трогаем. */
     suspend fun read(resolver: ContentResolver, uri: Uri) {
-        val snapshot = runCatching {
+        val copy = runCatching {
             withContext(Dispatchers.IO) {
                 resolver.openInputStream(uri)?.use { backup.read(it) } ?: error("No stream")
             }
         }.getOrNull()
-        if (snapshot == null) {
+        if (copy == null) {
             messages.post(UiMessage(UiText.Res(R.string.import_error)))
         } else {
-            _pending.value = snapshot
+            _pending.value = copy
         }
     }
 
-    /** «Восстановить» в окне: заменить данные копией. Возвращает true, если было что восстанавливать. */
+    /**
+     * «Восстановить» в окне: заменить данные копией. Возвращает true, если данные восстановлены.
+     *
+     * Файл мог прочитаться, но оказаться испорченным внутри: например, вместо даты — случайный текст.
+     * Это видно только сейчас, когда записи раскладываются по таблицам. Тогда — «Не удалось прочитать файл»,
+     * а прежние данные целы: restore работает одной транзакцией, «всё или ничего».
+     */
     suspend fun confirm(): Boolean {
-        val snapshot = _pending.value ?: return false
+        val copy = _pending.value ?: return false
         _pending.value = null
-        backup.restore(snapshot)
+        try {
+            backup.restore(copy)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("RestoreFlow", "Не удалось восстановить копию", e)
+            messages.post(UiMessage(UiText.Res(R.string.import_error)))
+            return false
+        }
         messages.post(UiMessage(UiText.Res(R.string.import_done)))
         return true
     }
@@ -87,7 +103,7 @@ fun rememberRestorePicker(onPicked: (ContentResolver, Uri) -> Unit): () -> Unit 
 
 /** Окно «Восстановить из файла?»: сколько в копии задач и списков и что текущие данные заменятся. */
 @Composable
-fun RestoreConfirmDialog(snapshot: BackupSnapshot, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun RestoreConfirmDialog(copy: BackupCopy, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.import_confirm_title)) },
@@ -95,8 +111,8 @@ fun RestoreConfirmDialog(snapshot: BackupSnapshot, onConfirm: () -> Unit, onDism
             Text(
                 stringResource(
                     R.string.import_confirm_text,
-                    snapshot.tasks.size,
-                    snapshot.lists.count { !it.isInbox },
+                    copy.taskCount,
+                    copy.listCount,
                 )
             )
         },

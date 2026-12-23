@@ -55,7 +55,7 @@
 | Room: подписка на таблицы через Flow                                                | `data/db/Daos.kt`                                                          |
 | Сложное поле (расписание повторения) в одной колонке как JSON                       | `data/db/RecurrenceEntities.kt`                                            |
 | DataStore вместо SharedPreferences: все настройки одним объектом                    | `data/settings/DataStoreSettingsRepository.kt`, `domain/model/Settings.kt` |
-| Резервная копия в JSON со своей версией формата, независимой от схемы базы          | `data/backup/BackupManager.kt`                                             |
+| Резервная копия в JSON со своей версией формата, независимой от схемы базы          | `domain/backup/IBackupManager.kt`, `data/backup/BackupManager.kt`          |
 | Восстановление из копии одной транзакцией — всё или ничего                          | `BackupManager.restore` (`withTransaction`)                                |
 | Экспорт и импорт через системное окно выбора файла (без разрешений на память)       | `feature/settings/SettingsScreen.kt`, `common/RestoreFromFile.kt`          |
 | Резервная копия Android (Auto Backup): база и настройки переезжают на новый телефон | `app/src/main/res/xml/backup_rules.xml`, `data_extraction_rules.xml`       |

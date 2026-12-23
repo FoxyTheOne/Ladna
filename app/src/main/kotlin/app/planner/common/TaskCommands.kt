@@ -493,14 +493,19 @@ class TaskCommands @Inject constructor(
      * - у привычки отметки удаляются. Сами по себе они ничего не значат, а без правила стали бы
      *   обычными сделанными задачами «Вода» — по одной в каждом прошедшем дне «Недели».
      *
-     * Возвращает дни такими, какими они были ДО удаления (с ruleId), — чтобы «Отменить» мог
-     * их вернуть. Записать их обратно (@Upsert по id) — и связь с правилом восстановится.
+     * Подготовка к дню «раз в год» остаётся обычной задачей: готовиться уже начали. Но связь с правилом база
+     * обнуляет и у неё (prepRuleId), поэтому её тоже запоминаем: иначе после «Отменить» приложение
+     * не узнало бы свою подготовку и создало вторую такую же.
+     *
+     * Возвращает всё это таким, каким оно было ДО удаления (с ruleId и prepRuleId), — чтобы «Отменить» мог
+     * вернуть. Записать обратно (@Upsert по id) — и связь с правилом восстановится.
      */
     private suspend fun removeRule(rule: RecurrenceRule): List<Task> {
         val days = tasks.getOccurrenceTasks(rule.id)
         // У «после выполнения» — его задачи «следующий раз». Сделанные остаются в истории (как дни дела),
         // а открытую убираем: повторения больше нет — и «следующего раза» тоже
         val afterDone = tasks.getAfterDoneTasks(rule.id)
+        val prep = tasks.getPrepTasks().filter { it.prepRuleId == rule.id }
         afterDone.filter { it.status == TaskStatus.OPEN }.forEach { tasks.delete(it) }
         // Сначала отметки, потом правило: после удаления правила у них уже не будет ruleId
         if (rule.isHabit) {
@@ -509,7 +514,7 @@ class TaskCommands @Inject constructor(
             days.filter { it.status != TaskStatus.DONE }.forEach { tasks.delete(it) }
         }
         rules.delete(rule)
-        return days + afterDone
+        return days + afterDone + prep
     }
 
     /**

@@ -21,17 +21,14 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,13 +50,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import app.planner.R
 import app.planner.common.PageWidth
+import app.planner.common.SnackbarMessages
 import app.planner.common.UiLink
 import app.planner.common.UiMessage
 import app.planner.common.fittingStyle
 import app.planner.common.isWideWindow
-import app.planner.common.resolve
 import app.planner.common.windowWidth
 import app.planner.core.designsystem.theme.PlannerTheme
 import app.planner.core.domain.model.Reminder
@@ -81,7 +77,6 @@ import app.planner.reminders.ExactAlarmOfferDialog
 import app.planner.reminders.ReminderQuestion
 import app.planner.reminders.ReminderQuestionDialog
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /*
@@ -217,63 +212,6 @@ fun PlannerApp(
             }
         }
         onOpened()
-    }
-}
-
-/**
- * Показывает сообщения из [messages] в Snackbar — по одному, новое вместо старого.
- *
- * Здесь ничего не рисуется: это «эффект», то есть код, который просто работает в фоне,
- * пока каркас приложения на экране.
- */
-@Composable
-private fun SnackbarMessages(
-    messages: SharedFlow<UiMessage>,
-    snackbar: SnackbarHostState,
-    onUndo: (suspend () -> Unit) -> Unit,
-    onShow: (UiLink) -> Unit,
-) {
-    // Строки берём заранее: внутри LaunchedEffect функции вроде stringResource вызывать нельзя
-    // LocalResources, а не LocalContext.current.resources: если сменится язык или тема,
-    // Compose узнает об этом и возьмёт строки заново
-    val resources = LocalResources.current
-    val undoLabel = stringResource(R.string.action_undo)
-    val showLabel = stringResource(R.string.action_show)
-
-    // LaunchedEffect запускает корутину, когда эта функция впервые появляется на экране,
-    // и отменяет её, когда функция исчезает. Unit — «запустить один раз и не перезапускать».
-    LaunchedEffect(Unit) {
-        // collect — «жди сообщения и на каждое выполняй блок». Этот цикл не заканчивается:
-        // он ждёт новые сообщения всё время, пока приложение открыто.
-        messages.collect { message ->
-            // 1. Если какое-то сообщение ещё на экране — убираем его.
-            //    Иначе новое встало бы в очередь и появилось только через несколько секунд,
-            //    а «Отменить» должно относиться к последнему действию человека.
-            snackbar.currentSnackbarData?.dismiss()
-
-            // 2. Показываем новое. showSnackbar «ждёт», пока сообщение не исчезнет
-            //    (само через несколько секунд, по кнопке или после dismiss), и только потом
-            //    возвращает результат. Поэтому запускаем его в отдельной корутине (launch):
-            //    иначе collect не смог бы принять следующее сообщение, пока висит текущее.
-            launch {
-                val result = snackbar.showSnackbar(
-                    message = message.text.resolve(resources),
-                    // Кнопка одна: «Отменить», если есть что отменять, иначе «Показать», если есть куда вести
-                    actionLabel = when {
-                        message.undo != null -> undoLabel
-                        message.show != null -> showLabel
-                        else -> null
-                    },
-                    duration = SnackbarDuration.Short,
-                )
-                // 3. ActionPerformed — нажали кнопку. «Отменить» — выполняем отмену.
-                //    message.undo?.let(onUndo) — «если undo не null, передай его в onUndo».
-                //    ?: — «а если null, то…»: отменять нечего — значит, нажали «Показать»
-                if (result == SnackbarResult.ActionPerformed) {
-                    message.undo?.let(onUndo) ?: message.show?.let(onShow)
-                }
-            }
-        }
     }
 }
 

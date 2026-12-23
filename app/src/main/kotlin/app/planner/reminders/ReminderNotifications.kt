@@ -497,7 +497,9 @@ class ReminderNotifications @Inject constructor(
         }
 
     /**
-     * Тап по уведомлению — открыть приложение (на экране «Сегодня»). [requestCode] — id задачи,
+     * Тап по уведомлению — открыть приложение. Было закрыто — откроется «Сегодня»; уже открыто — просто выйдет
+     * вперёд на том же экране, и набранное, но не сохранённое не пропадёт. За это отвечает FLAG_ACTIVITY_SINGLE_TOP:
+     * не создавать окно заново, а отдать Intent уже открытому (MainActivity.onNewIntent). [requestCode] — id задачи,
      * повторения или лекарства: у Android номер «намерения», а куда вести, у всех одно и то же.
      *
      * [open] — открыть не «Сегодня», а другое место ([MainActivity.OPEN_DIARY], [MainActivity.OPEN_REVIEW]).
@@ -511,7 +513,11 @@ class ReminderNotifications @Inject constructor(
             context,
             requestCode.toInt(),
             Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
                 .apply {
                     if (open != null) {
                         action = MainActivity.ACTION_OPEN

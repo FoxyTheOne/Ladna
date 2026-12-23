@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import app.planner.common.DateTexts
 import app.planner.common.TaskCommands
 import app.planner.core.domain.diary.DiaryDay
@@ -42,6 +43,7 @@ import app.planner.reminders.ReminderReceiver.Companion.EXTRA_RULE_ID
 import app.planner.reminders.ReminderReceiver.Companion.EXTRA_TIME
 import app.planner.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -182,6 +184,11 @@ class ReminderReceiver : BroadcastReceiver() {
                     ACTION_REMIND_RULE, ACTION_RULE_DONE, ACTION_RULE_SNOOZE -> onRuleDay(intent)
                     ACTION_REMIND_DOSE, ACTION_DOSE_TAKEN, ACTION_DOSE_SNOOZE, ACTION_DOSE_DISMISSED -> onDose(intent)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Как в ReminderSync и RescheduleReceiver: сбой в напоминании не должен ронять приложение
+                Log.e("ReminderReceiver", "Не удалось обработать ${intent.action}", e)
             } finally {
                 pending.finish()
             }

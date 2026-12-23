@@ -130,18 +130,22 @@ class RoomTaskRepository @Inject constructor(
     // @Upsert со списком Room выполняет в одной транзакции — подписчики получат одно обновление
     override suspend fun saveAll(tasks: List<Task>) = taskDao.upsertAll(tasks.map { it.toEntity() })
 
-    override suspend fun setDone(id: Long, done: Boolean) {
-        val task = taskDao.get(id) ?: return
+    // setDone, schedule и unschedule читают задачу, меняют и записывают — одной транзакцией (см. ниже).
+    // return@withTransaction — выйти только из блока транзакции: такой задачи уже нет, менять нечего
+
+    override suspend fun setDone(id: Long, done: Boolean) = db.withTransaction {
+        val task = taskDao.get(id) ?: return@withTransaction
         taskDao.addOrUpdate(
             task.copy(
                 status = if (done) TaskStatus.DONE else TaskStatus.OPEN,
                 doneAt = if (done) Instant.now() else null,
             ),
         )
+        Unit // addOrUpdate возвращает номер строки, а setDone — ничего
     }
 
-    override suspend fun schedule(id: Long, slot: Slot) {
-        val task = taskDao.get(id) ?: return
+    override suspend fun schedule(id: Long, slot: Slot) = db.withTransaction {
+        val task = taskDao.get(id) ?: return@withTransaction
         taskDao.addOrUpdate(
             task.copy(
                 date = slot.date,
@@ -151,11 +155,13 @@ class RoomTaskRepository @Inject constructor(
                 dayPosition = task.dayPosition.takeIf { task.date == slot.date },
             )
         )
+        Unit
     }
 
-    override suspend fun unschedule(id: Long) {
-        val task = taskDao.get(id) ?: return
+    override suspend fun unschedule(id: Long) = db.withTransaction {
+        val task = taskDao.get(id) ?: return@withTransaction
         taskDao.addOrUpdate(Overdue.returnedToList(task.toDomain(), lists.inboxId()).toEntity())
+        Unit
     }
 
     /*

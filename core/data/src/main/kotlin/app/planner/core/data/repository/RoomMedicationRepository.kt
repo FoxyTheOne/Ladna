@@ -1,5 +1,6 @@
 package app.planner.core.data.repository
 
+import androidx.room.withTransaction
 import app.planner.core.data.db.DoseTakenEntity
 import app.planner.core.data.db.PlannerDatabase
 import app.planner.core.data.db.toDomain
@@ -21,7 +22,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class RoomMedicationRepository @Inject constructor(
-    db: PlannerDatabase,
+    private val db: PlannerDatabase,
 ) : IMedicationRepository {
 
     private val dao = db.medicationDao()
@@ -39,7 +40,8 @@ class RoomMedicationRepository @Inject constructor(
 
     override suspend fun delete(id: Long) = dao.delete(id)
 
-    override suspend fun reorder(ids: List<Long>) {
+    /** Прочитать и записать — одной транзакцией (см. «КОГДА НУЖЕН withTransaction» в RoomTaskRepository). */
+    override suspend fun reorder(ids: List<Long>) = db.withTransaction {
         val byId = dao.getAll().associateBy { it.id }
         // Лекарство, которое уже удалили (его нет в byId), просто пропускаем
         dao.upsertAll(ids.mapIndexedNotNull { index, id -> byId[id]?.copy(position = index) })

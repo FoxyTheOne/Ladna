@@ -21,6 +21,7 @@ import app.planner.core.domain.repository.ITaskRepository
 import app.planner.core.domain.review.WeeklyReview
 import app.planner.feature.review.ReviewWeeks
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -112,10 +113,30 @@ class ReminderSync @Inject constructor(
             inputs()
                 // Напоминания — фоновая работа: если с ними что-то пошло не так (испорченная запись
                 // в базе, отказ системы), не роняем из-за этого всё приложение — оно падало бы
-                // при каждом запуске. Пишем ошибку в журнал (Logcat), а приложение продолжает работать
-                .catch { Log.e(TAG, "Не удалось переставить будильники напоминаний", it) }
-                .collect { apply(it) }
+                // при каждом запуске. Пишем ошибку в журнал (Logcat), а приложение продолжает работать.
+                // catch ловит только ошибки ВЫШЕ себя — чтения из базы. То, что случилось внутри collect,
+                // он не видит, поэтому у самой перестановки своя защита — applySafely
+                .catch { logFailure(it) }
+                .collect { applySafely(it) }
         }
+    }
+
+    /**
+     * [apply], который не роняет приложение: ошибку пишем в журнал и ждём следующих данных —
+     * подписка живёт дальше, и при следующей перемене будильники встанут.
+     */
+    private suspend fun applySafely(inputs: Inputs) {
+        try {
+            apply(inputs)
+        } catch (e: CancellationException) {
+            throw e // это не ошибка, а «корутину отменили» — такое всегда пропускаем дальше
+        } catch (e: Exception) {
+            logFailure(e)
+        }
+    }
+
+    private fun logFailure(e: Throwable) {
+        Log.e(TAG, "Не удалось переставить будильники напоминаний", e)
     }
 
     /**

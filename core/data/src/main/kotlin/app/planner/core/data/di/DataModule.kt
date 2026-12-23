@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import app.planner.core.data.backup.BackupManager
 import app.planner.core.data.db.PlannerDatabase
 import app.planner.core.data.repository.RoomDiaryRepository
 import app.planner.core.data.repository.RoomGoalRepository
@@ -16,6 +17,7 @@ import app.planner.core.data.repository.RoomRecurrenceRepository
 import app.planner.core.data.repository.RoomTaskListRepository
 import app.planner.core.data.repository.RoomTaskRepository
 import app.planner.core.data.settings.DataStoreSettingsRepository
+import app.planner.core.domain.backup.IBackupManager
 import app.planner.core.domain.repository.IDiaryRepository
 import app.planner.core.domain.repository.IGoalRepository
 import app.planner.core.domain.repository.IMedicationRepository
@@ -35,7 +37,7 @@ import javax.inject.Singleton
  * Модули Hilt — «инструкции по сборке» зависимостей.
  *
  * Hilt (внедрение зависимостей, DI) сам создаёт объекты и передаёт их туда, где они нужны:
- * ViewModel просит в конструкторе `TaskRepository` — Hilt находит здесь, чем его заменить,
+ * ViewModel просит в конструкторе `ITaskRepository` — Hilt находит здесь, чем его заменить,
  * и создаёт. Так классы не создают друг друга вручную и их легко подменять в тестах.
  *
  * `@InstallIn(SingletonComponent::class)` — объекты живут всё время работы приложения.
@@ -79,11 +81,14 @@ object StorageModule {
 
 /**
  * Какая реализация стоит за каждым интерфейсом. `@Binds` говорит Hilt:
- * «когда просят TaskRepository — дай RoomTaskRepository».
+ * «когда просят ITaskRepository — дай RoomTaskRepository».
  */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
+    @Binds
+    abstract fun backupManager(impl: BackupManager): IBackupManager
+
     @Binds
     abstract fun taskRepository(impl: RoomTaskRepository): ITaskRepository
 

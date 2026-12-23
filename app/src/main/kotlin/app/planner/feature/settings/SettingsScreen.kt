@@ -214,8 +214,8 @@ fun SettingsScreen(
         onDeleteSamples = { confirmingSamples = true },
     )
 
-    pendingRestore?.let { snapshot ->
-        RestoreConfirmDialog(snapshot, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::cancelRestore)
+    pendingRestore?.let { copy ->
+        RestoreConfirmDialog(copy, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::cancelRestore)
     }
 
     // Удалять уже нечего (например, всё удалили, пока окно было открыто) — окно не показываем

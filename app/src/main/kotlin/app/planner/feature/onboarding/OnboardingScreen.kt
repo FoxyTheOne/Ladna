@@ -27,10 +27,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +49,7 @@ import app.planner.R
 import app.planner.common.NextButton
 import app.planner.common.PageWidth
 import app.planner.common.RestoreConfirmDialog
+import app.planner.common.SnackbarMessages
 import app.planner.common.rememberRestorePicker
 import app.planner.core.designsystem.component.DashedRule
 import app.planner.core.designsystem.theme.PlannerTheme
@@ -69,12 +73,17 @@ private const val LAST_PAGE = PAGES - 1
 fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
     val pendingRestore by viewModel.pendingRestore.collectAsStateWithLifecycle()
     val pickRestoreFile = rememberRestorePicker(viewModel::readForRestore)
+    // Выбрали не тот файл — «Не удалось прочитать файл» внизу. Отменять и показывать здесь нечего
+    val snackbar = remember { SnackbarHostState() }
+    SnackbarMessages(viewModel.messages, snackbar, onUndo = {}, onShow = {})
 
     // На планшете — колонкой по центру, а не строками во всю ширину (см. PageWidth)
-    PageWidth { OnboardingContent(onRestore = pickRestoreFile, onFinish = viewModel::finish) }
+    PageWidth {
+        OnboardingContent(onRestore = pickRestoreFile, onFinish = viewModel::finish, snackbar = snackbar)
+    }
 
-    pendingRestore?.let { snapshot ->
-        RestoreConfirmDialog(snapshot, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::cancelRestore)
+    pendingRestore?.let { copy ->
+        RestoreConfirmDialog(copy, onConfirm = viewModel::confirmRestore, onDismiss = viewModel::cancelRestore)
     }
 }
 
@@ -88,12 +97,14 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
  * @param onRestore открыть окно выбора файла копии.
  * @param onFinish закончить знакомство: true — с примерами, false — с чистого листа.
  * @param initialPage с какого экрана начать (для превью).
+ * @param snackbar состояние сообщения внизу экрана (что сейчас показано).
  */
 @Composable
 fun OnboardingContent(
     onRestore: () -> Unit,
     onFinish: (withSamples: Boolean) -> Unit,
     initialPage: Int = 0,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     // Состояние листалки: какой экран сейчас. «{ PAGES }» — сколько экранов всего
     val pager = rememberPagerState(initialPage) { PAGES }
@@ -104,7 +115,7 @@ fun OnboardingContent(
     BackHandler(enabled = pager.currentPage > 0) { goTo(pager.currentPage - 1) }
 
     // Scaffold даёт отступы от строки состояния и нижней системной панели (окно рисуется под ними)
-    Scaffold { padding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(
             Modifier
                 .fillMaxSize()

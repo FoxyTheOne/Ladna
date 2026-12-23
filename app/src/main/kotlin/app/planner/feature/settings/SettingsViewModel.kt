@@ -10,8 +10,8 @@ import app.planner.common.RestoreFlow
 import app.planner.common.SampleCommands
 import app.planner.common.UiMessage
 import app.planner.common.UiText
-import app.planner.core.data.backup.BackupManager
-import app.planner.core.data.backup.BackupSnapshot
+import app.planner.core.domain.backup.BackupCopy
+import app.planner.core.domain.backup.IBackupManager
 import app.planner.core.domain.model.PlannerSettings
 import app.planner.core.domain.repository.ISettingsRepository
 import app.planner.core.domain.sample.SampleCleanup
@@ -36,7 +36,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: ISettingsRepository,
-    private val backup: BackupManager,
+    private val backup: IBackupManager,
     private val restore: RestoreFlow,
     private val samples: SampleCommands,
     private val messages: MessageBus,
@@ -47,7 +47,7 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlannerSettings())
 
     /** Прочитанная копия ждёт подтверждения — сначала показываем, что в ней. */
-    val pendingRestore: StateFlow<BackupSnapshot?> = restore.pending
+    val pendingRestore: StateFlow<BackupCopy?> = restore.pending
 
     /**
      * Что удалит «Удалить все примеры» (см. Samples). Удалять нечего (или ещё не прочитали) — строки в настройках нет.
@@ -72,7 +72,10 @@ class SettingsViewModel @Inject constructor(
     fun export(resolver: ContentResolver, uri: Uri) = viewModelScope.launch {
         val ok = runCatching {
             withContext(Dispatchers.IO) {
-                resolver.openOutputStream(uri)?.use { backup.export(it) } ?: error("No stream")
+                // "wt" — write + truncate: записать, сначала очистив файл. С обычным "w" Android 10+ может
+                // не очищать его: копию сохранили поверх старой, более длинной, — и в конце остался бы
+                // её «хвост», а такой файл уже не прочитать
+                resolver.openOutputStream(uri, "wt")?.use { backup.export(it) } ?: error("No stream")
             }
         }.isSuccess
         messages.post(UiMessage(UiText.Res(if (ok) R.string.export_done else R.string.export_error)))

@@ -4,11 +4,14 @@ import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.planner.common.MessageBus
 import app.planner.common.RestoreFlow
 import app.planner.common.SampleCommands
-import app.planner.core.data.backup.BackupSnapshot
+import app.planner.common.UiMessage
+import app.planner.core.domain.backup.BackupCopy
 import app.planner.core.domain.repository.ISettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -25,10 +28,17 @@ class OnboardingViewModel @Inject constructor(
     private val settings: ISettingsRepository,
     private val samples: SampleCommands,
     private val restore: RestoreFlow,
+    messageBus: MessageBus,
 ) : ViewModel() {
 
+    /**
+     * Сообщения внизу экрана — здесь это «Не удалось прочитать файл». Каркаса приложения (PlannerApp),
+     * который показывает их обычно, пока идёт знакомство, на экране нет, поэтому показывает сам экран знакомства.
+     */
+    val messages: SharedFlow<UiMessage> = messageBus.messages
+
     /** Прочитанная копия ждёт подтверждения — сначала показываем, что в ней (см. RestoreFlow). */
-    val pendingRestore: StateFlow<BackupSnapshot?> = restore.pending
+    val pendingRestore: StateFlow<BackupCopy?> = restore.pending
 
     /**
      * Уже заканчиваем. Защита от двойного нажатия: пока примеры пишутся в базу, кнопка ещё на экране,
@@ -51,8 +61,8 @@ class OnboardingViewModel @Inject constructor(
 
     /**
      * Восстановили из копии — знакомиться больше не с чем: сразу в приложение, к своим делам. Примеров не добавляем.
-     * Сообщение «Данные восстановлены» здесь не покажется: его некому показать, пока на экране знакомство
-     * (MessageBus не хранит сообщения). Это не страшно — приложение открывается уже со своими делами.
+     * Сообщение «Данные восстановлены» человек увидит разве что на миг: экран знакомства сразу закрывается.
+     * Это не страшно — приложение открывается уже со своими делами.
      */
     fun confirmRestore() = viewModelScope.launch {
         if (restore.confirm()) finish(withSamples = false)

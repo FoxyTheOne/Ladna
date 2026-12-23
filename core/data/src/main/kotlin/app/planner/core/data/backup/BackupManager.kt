@@ -11,6 +11,8 @@ import app.planner.core.data.db.TaskEntity
 import app.planner.core.data.db.TaskListEntity
 import app.planner.core.data.db.toDomain
 import app.planner.core.data.db.toEntity
+import app.planner.core.domain.backup.BackupCopy
+import app.planner.core.domain.backup.IBackupManager
 import app.planner.core.domain.model.FoodRelation
 import app.planner.core.domain.model.IntervalUnit
 import app.planner.core.domain.model.ListColor
@@ -34,7 +36,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Резервная копия в JSON. Формат не зависит от схемы Room:
+ * Резервная копия в JSON — реализация [IBackupManager] из domain. Формат не зависит от схемы Room:
  * [BackupSnapshot.formatVersion] позволяет читать копии, сделанные старыми версиями приложения.
  *
  * История формата:
@@ -71,14 +73,14 @@ import javax.inject.Singleton
 @Singleton
 class BackupManager @Inject constructor(
     private val db: PlannerDatabase,
-) {
+) : IBackupManager {
     companion object {
         const val FORMAT_VERSION = 17
     }
 
     private val json = backupJson
 
-    suspend fun export(output: OutputStream) {
+    override suspend fun export(output: OutputStream) {
         val snapshot = db.withTransaction {
             BackupSnapshot(
                 formatVersion = FORMAT_VERSION,
@@ -99,17 +101,25 @@ class BackupManager @Inject constructor(
         }
     }
 
-    /** Читает копию, не трогая базу: чтобы показать, что внутри, до восстановления. */
-    fun read(input: InputStream): BackupSnapshot {
-        val snapshot = json.decodeFromString(
-            BackupSnapshot.serializer(),
-            input.bufferedReader().use { it.readText() })
+    override fun read(input: InputStream): BackupCopy {
+        val content = input.bufferedReader().use { it.readText() }
+        val snapshot = decode(content)
+        return BackupCopy(
+            taskCount = snapshot.tasks.size,
+            listCount = snapshot.lists.count { !it.isInbox },
+            content = content,
+        )
+    }
+
+    /** Текст файла → [BackupSnapshot]. Не тот файл или копия новее приложения — исключение. */
+    private fun decode(content: String): BackupSnapshot {
+        val snapshot = json.decodeFromString(BackupSnapshot.serializer(), content)
         require(snapshot.formatVersion <= FORMAT_VERSION) { "Backup is newer than the app" }
         return snapshot
     }
 
-    /** Полностью заменяет данные содержимым копии. */
-    suspend fun restore(snapshot: BackupSnapshot) = db.withTransaction {
+    override suspend fun restore(copy: BackupCopy) = db.withTransaction {
+        val snapshot = decode(copy.content)
         db.taskDao().deleteAll()
         db.recurrenceRuleDao().deleteAll()
         db.goalDao().deleteAll() // этапы удалятся вместе с целями (CASCADE)

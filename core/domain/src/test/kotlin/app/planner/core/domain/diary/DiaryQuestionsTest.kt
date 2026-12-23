@@ -88,19 +88,6 @@ class DiaryQuestionsTest {
     }
 
     @Test
-    fun `history takes only answered questions, not free text or empty answers`() {
-        val entry = DiaryEntry(
-            date = monday,
-            answers = listOf(
-                DiaryAnswer("good_1", "Солнце утром"),
-                DiaryAnswer(null, "Просто мысли"),
-                DiaryAnswer("hard_1", "  "),
-            ),
-        )
-        assertEquals(listOf(AnsweredQuestion(monday, "good_1")), DiaryQuestions.answeredIn(listOf(entry)))
-    }
-
-    @Test
     fun `entry without words and marks is empty`() {
         assertTrue(DiaryEntry(monday, answers = listOf(DiaryAnswer(null, " "))).isEmpty)
         assertTrue(!DiaryEntry(monday, answers = listOf(DiaryAnswer(null, "День"))).isEmpty)

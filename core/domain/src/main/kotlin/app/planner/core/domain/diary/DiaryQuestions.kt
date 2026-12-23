@@ -1,6 +1,5 @@
 package app.planner.core.domain.diary
 
-import app.planner.core.domain.model.DiaryEntry
 import app.planner.core.domain.model.DiaryQuestion
 import app.planner.core.domain.model.QuestionTheme
 import java.time.LocalDate
@@ -64,12 +63,4 @@ object DiaryQuestions {
         val allowed = ordered.filter { it.key !in skip && !(noHard && it.theme == QuestionTheme.HARD) }
         return allowed.firstOrNull { it.key !in recentKeys } ?: allowed.firstOrNull()
     }
-
-    /** Ответы из записей дневника — история для [pick]. Свободный текст (без вопроса) не считается. */
-    fun answeredIn(entries: List<DiaryEntry>): List<AnsweredQuestion> =
-        entries.flatMap { entry ->
-            entry.answers.mapNotNull { answer ->
-                answer.questionKey?.takeIf { answer.text.isNotBlank() }?.let { AnsweredQuestion(entry.date, it) }
-            }
-        }
 }

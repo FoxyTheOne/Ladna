@@ -1,5 +1,6 @@
 package app.planner.core.data.repository
 
+import androidx.room.withTransaction
 import app.planner.core.data.db.PlannerDatabase
 import app.planner.core.data.db.toDomain
 import app.planner.core.data.db.toEntity
@@ -16,7 +17,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class RoomRecurrenceRepository @Inject constructor(
-    db: PlannerDatabase,
+    private val db: PlannerDatabase,
 ) : IRecurrenceRepository {
 
     private val recurrenceRuleDao = db.recurrenceRuleDao()
@@ -34,7 +35,8 @@ class RoomRecurrenceRepository @Inject constructor(
 
     override suspend fun delete(rule: RecurrenceRule) = recurrenceRuleDao.delete(rule.id)
 
-    override suspend fun reorder(ids: List<Long>) {
+    /** Прочитать и записать — одной транзакцией (см. «КОГДА НУЖЕН withTransaction» в RoomTaskRepository). */
+    override suspend fun reorder(ids: List<Long>) = db.withTransaction {
         val byId = recurrenceRuleDao.getAll().associateBy { it.id }
         // mapIndexedNotNull — как map, но с номером элемента; null (правило уже удалили) отбрасывает
         recurrenceRuleDao.upsertAll(ids.mapIndexedNotNull { index, id -> byId[id]?.copy(position = index) })
