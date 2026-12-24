@@ -8,7 +8,19 @@
 
 *[English version below](#english)*
 
-<!-- Скриншоты добавить, когда будут готовы (docs/screenshots, на английском) -->
+<p>
+  <img src="docs/screenshots/today.jpg" width="200" alt="Сегодня: план дня"/>
+  <img src="docs/screenshots/week.jpg" width="200" alt="Неделя: раскладываем дела по дням"/>
+  <img src="docs/screenshots/lists.jpg" width="200" alt="Списки «когда-нибудь»"/>
+  <img src="docs/screenshots/goal.jpg" width="200" alt="Цель по шагам"/>
+  <img src="docs/screenshots/habits-and-medications.jpg" width="200" alt="Привычки и лекарства"/>
+  <img src="docs/screenshots/diary.jpg" width="200" alt="Дневник"/>
+  <img src="docs/screenshots/weekly-review.jpg" width="200" alt="Итоги недели"/>
+  <img src="docs/screenshots/widget.jpg" width="200" alt="Виджет «Сегодня»"/>
+</p>
+
+<!-- Ладна вышла в Google Play — добавить сюда и в английскую часть ссылку:
+     https://play.google.com/store/apps/details?id=io.github.foxytheone.ladna -->
 
 ---
 
@@ -130,6 +142,17 @@ A calm planner for Android: tasks for the day and the week, “someday” lists,
 habits, medications and a diary.
 
 Made by Alina Piatrova. It is a personal project: the app I wanted to use myself.
+
+<p>
+  <img src="docs/screenshots/today.jpg" width="200" alt="Today: the day's plan"/>
+  <img src="docs/screenshots/week.jpg" width="200" alt="Week: spreading tasks over the days"/>
+  <img src="docs/screenshots/lists.jpg" width="200" alt="“Someday” lists"/>
+  <img src="docs/screenshots/goal.jpg" width="200" alt="A goal in steps"/>
+  <img src="docs/screenshots/habits-and-medications.jpg" width="200" alt="Habits and medications"/>
+  <img src="docs/screenshots/diary.jpg" width="200" alt="Diary"/>
+  <img src="docs/screenshots/weekly-review.jpg" width="200" alt="Weekly review"/>
+  <img src="docs/screenshots/widget.jpg" width="200" alt="“Today” widget"/>
+</p>
 
 ## The tone
 
